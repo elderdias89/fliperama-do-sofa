@@ -843,8 +843,16 @@ function renderDecrypto(g) {
       <p class="quiz-eyebrow">Decrypto · Rodada ${g.round}</p>
       <h2 class="devaneio-title">${phaseText}</h2>
       <div class="decrypto-grid">${teamCard(0)}${teamCard(1)}</div>
-      ${g.history.length ? `<p class="hint">Dicas anteriores: ${g.history.map((h) =>
-        `${h.team === 0 ? '🔵' : '🔴'} ${h.clues.map(escapeHtml).join(' / ')} → ${h.code.join('-')}`).join(' &nbsp;·&nbsp; ')}</p>` : ''}
+      ${g.history.length ? `<div class="decrypto-history">
+        ${[0, 1].map((t) => `<div class="decrypto-history-team">
+          <h4>${t === 0 ? '🔵' : '🔴'} Dicas já dadas</h4>
+          ${[1, 2, 3, 4].map((n) => {
+            const clues = g.history.filter((h) => h.team === t)
+              .flatMap((h) => h.code.map((code, i) => code === n ? h.clues[i] : null).filter(Boolean));
+            return `<p><strong>${n}.</strong> ${clues.length ? clues.map(escapeHtml).join(' · ') : '—'}</p>`;
+          }).join('')}
+        </div>`).join('')}
+      </div>` : ''}
       ${g.phase === 'reveal' ? '<div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">Próxima rodada ▶</button></div>' : ''}
       ${g.phase === 'finished' ? `<div class="quiz-actions">
         <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>

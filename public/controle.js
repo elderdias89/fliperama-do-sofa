@@ -782,7 +782,15 @@ function renderDecryptoPanel(g) {
   const head = `<h2 class="game-title">🔐 Decrypto</h2>
     <p class="hint center">${teamName} · Rodada ${g.round}</p>
     <div class="decrypto-words">${(g.myWords || []).map((w, i) =>
-      `<div class="decrypto-word">${i + 1}. ${w}</div>`).join('')}</div>`;
+      `<div class="decrypto-word">${i + 1}. ${w}</div>`).join('')}</div>
+    ${(g.history || []).length ? `<div class="decrypto-notes">
+      <p class="hint center">📝 Dicas do time adversário</p>
+      ${[1, 2, 3, 4].map((n) => {
+        const clues = g.history.filter((h) => h.team === 1 - g.myTeam)
+          .flatMap((h) => h.code.map((code, i) => code === n ? h.clues[i] : null).filter(Boolean));
+        return `<p><strong>${n}.</strong> ${clues.length ? clues.join(' · ') : '—'}</p>`;
+      }).join('')}
+    </div>` : ''}`;
   if (g.phase === 'clues') {
     if (g.isCodifier) {
       if (els.gameContent.dataset.decryptoClues === String(g.round)
