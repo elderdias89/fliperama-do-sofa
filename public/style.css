@@ -687,3 +687,5 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .quiz-eyebrow{margin:2px 0}
 .quiz-scores{margin:6px 0}
 .quiz-actions{margin:8px 0}
+.game-stage{overflow:hidden;padding:14px}
+.game-stage .quiz-wrap{transform-origin:center center;flex:none}

@@ -75,6 +75,16 @@ function escapeHtml(value) {
   }[char]));
 }
 
+function fitGameStage() {
+  const wrap = els.gameStage.querySelector('.quiz-wrap');
+  if (!wrap || els.gameStage.classList.contains('hidden')) return;
+  wrap.style.transform = '';
+  const scale = Math.min(1,
+    (window.innerWidth - 28) / wrap.scrollWidth,
+    (window.innerHeight - 28) / wrap.scrollHeight);
+  if (scale < 1) wrap.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', fitGameStage);
 function renderState(nextState) {
   state = nextState;
   els.roomCode.textContent = state.code;
@@ -91,6 +101,7 @@ function renderState(nextState) {
     ? `${selectedName}: precisa de ${minPlayers} jogadores (${connected} na sala)`
     : `▶ Jogar ${selectedName}`;
   renderGameStage();
+  requestAnimationFrame(fitGameStage);
   const racing = state.mode === 'kart-race';
   els.kartRace.classList.toggle('hidden', !racing);
   if (racing && window.KartRace && !window.KartRace.isRunning()) {

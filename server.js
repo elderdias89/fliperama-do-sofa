@@ -14,6 +14,7 @@ try {
 } catch { /* sem dicionário, vale só a contestação */ }
 const STOP_PROPER = ['Nome', 'CEP', 'Marca', 'FNDS', 'Pessoa famosa', 'Carro'];
 function stopSuspect(category, word) {
+  return false; // validação humana: só a letra inicial é automática
   if (!PT_WORDS.size) return false;
   if (STOP_PROPER.some((c) => category.startsWith(c))) return false;
   const first = normalizeWord(word).split(/\s+/)[0];
