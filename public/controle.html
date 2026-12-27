@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fliperama do Sofá — Controle</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="phone-body">
+  <main class="phone-shell">
+    <header class="phone-header">
+      <svg class="logo-mark small" viewBox="0 0 160 160" aria-hidden="true"><path d="M38 12h84l12 112H26z" fill="#7c3aed" stroke="#e879f9" stroke-width="6" stroke-linejoin="round"/><rect x="43" y="48" width="74" height="48" rx="9" fill="#38bdf8"/><path d="M72 60l28 12-28 12z" fill="#fff"/><circle cx="48" cy="103" r="9" fill="#ef4444"/><circle cx="84" cy="114" r="8" fill="#facc15"/><circle cx="106" cy="114" r="8" fill="#22c55e"/><rect x="28" y="130" width="104" height="18" rx="9" fill="#8b5cf6"/></svg>
+      <div>
+        <h1>Fliperama do Sofá</h1>
+        <p id="phoneStatus">Entre na sala da TV</p>
+      </div>
+      <div class="ping-badge"><span>PING</span><strong id="ping">--</strong></div>
+    </header>
+
+    <section id="joinPanel" class="panel">
+      <label>Código da sala
+        <input id="codeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="4821">
+      </label>
+      <label>Seu nome
+        <input id="nameInput" autocomplete="name" maxlength="18" placeholder="Elder">
+      </label>
+
+      <fieldset>
+        <legend>Sua cor</legend>
+        <div id="colorOptions" class="option-row"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Seu símbolo</legend>
+        <div id="symbolOptions" class="option-row symbols"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Seu avatar</legend>
+        <div id="avatarOptions" class="avatar-options"></div>
+      </fieldset>
+
+      <button id="joinButton" class="primary-button big" type="button">Entrar na sala</button>
+      <p id="joinError" class="error" role="alert"></p>
+    </section>
+
+    <section id="lobbyPanel" class="panel hidden">
+      <div class="profile-card">
+        <div id="profileAvatar" class="avatar-face">▲</div>
+        <div>
+          <strong id="profileName">Jogador</strong>
+          <span id="profileMeta">Sala ----</span>
+        </div>
+        <button id="editProfile" class="ghost-button" type="button">Editar</button>
+      </div>
+
+      <h2>Vote no próximo jogo</h2>
+      <div id="voteList" class="vote-list"></div>
+
+      <button id="readyButton" class="ready-button" type="button">Estou pronto</button>
+      <p class="hint center">Quando a TV iniciar o teste, este celular vira o volante.</p>
+    </section>
+
+    <section id="testPanel" class="panel hidden test-panel">
+      <div class="test-head">
+        <div>
+          <p class="eyebrow">Teste de controle</p>
+          <h2>Volante do Kart</h2>
+        </div>
+        <strong id="steerLabel">0%</strong>
+      </div>
+
+      <div id="phoneWheel" class="phone-wheel"><span id="phoneWheelSymbol">▲</span></div>
+
+      <input id="steerRange" type="range" min="-100" max="100" value="0" aria-label="Direção">
+      <div class="steer-actions">
+        <button id="leftButton" type="button">◀ Esquerda</button>
+        <button id="centerButton" type="button">Centro</button>
+        <button id="rightButton" type="button">Direita ▶</button>
+      </div>
+
+      <button id="tiltButton" class="ghost-button wide" type="button">Ativar inclinação do celular</button>
+      <p class="hint center">Vire o celular deitado e incline como um volante. Os botões continuam funcionando.</p>
+
+      <div class="pedals">
+        <button id="brakeButton" class="brake" type="button">FREIO</button>
+        <button id="itemButton" class="item" type="button">ITEM</button>
+        <button id="turboButton" class="turbo" type="button">TURBO</button>
+      </div>
+    </section>
+  </main>
+  <script src="/avatars.js"></script>
+  <script src="/controle.js"></script>
+</body>
+</html>

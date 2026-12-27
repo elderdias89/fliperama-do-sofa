@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fliperama do Sofá — TV</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="tv-body">
+  <main class="tv-shell">
+    <header class="tv-header">
+      <div class="brand">
+        <svg class="logo-mark" viewBox="0 0 160 160" aria-hidden="true"><path d="M38 12h84l12 112H26z" fill="#7c3aed" stroke="#e879f9" stroke-width="6" stroke-linejoin="round"/><rect x="43" y="48" width="74" height="48" rx="9" fill="#38bdf8"/><path d="M72 60l28 12-28 12z" fill="#fff"/><circle cx="48" cy="103" r="9" fill="#ef4444"/><circle cx="84" cy="114" r="8" fill="#facc15"/><circle cx="106" cy="114" r="8" fill="#22c55e"/><rect x="28" y="130" width="104" height="18" rx="9" fill="#8b5cf6"/></svg>
+        <div>
+          <h1>FLIPERAMA <span>DO SOFÁ</span></h1>
+          <p>O fliperama chegou na sala · Fase 0</p>
+        </div>
+      </div>
+      <div class="diagnostics" aria-label="Diagnóstico">
+        <div><span>TV</span><strong id="fps">-- FPS</strong></div>
+        <div><span>Jogadores</span><strong id="connectedCount">0</strong></div>
+        <div><span>Prontos</span><strong id="readyCount">0</strong></div>
+      </div>
+    </header>
+
+    <section class="tv-main">
+      <aside class="join-card">
+        <p class="eyebrow">Entre pelo celular</p>
+        <img id="qr" alt="QR Code para entrar na sala">
+        <p class="join-url" id="joinUrl">Criando sala…</p>
+        <div class="room-code"><span>SALA</span><strong id="roomCode">----</strong></div>
+        <p class="hint">Aponte a câmera ou digite o código no celular.</p>
+        <button id="modeButton" class="primary-button" type="button">Testar controle</button>
+        <p id="connectionStatus" class="status">Conectando…</p>
+      </aside>
+
+      <section class="arcade" aria-label="Jogos">
+        <div class="neon-sign">ESCOLHA O JOGO</div>
+        <div id="cabinets" class="cabinets"></div>
+        <div class="sofa-wrap">
+          <div id="players" class="players"></div>
+          <div class="sofa" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+      </section>
+
+      <aside class="input-card hidden" id="inputCard">
+        <p class="eyebrow">Teste de controle</p>
+        <div id="inputPlayer" class="input-player">Aguardando jogador…</div>
+        <div class="wheel-wrap">
+          <div id="wheel" class="wheel"><span id="wheelSymbol">?</span></div>
+        </div>
+        <div class="steer-meter"><i id="steerNeedle"></i></div>
+        <div class="input-buttons">
+          <span id="btnBrake">FREIO</span><span id="btnItem">ITEM</span><span id="btnTurbo">TURBO</span>
+        </div>
+        <dl class="metrics">
+          <div><dt>Latência celular</dt><dd id="latency">-- ms</dd></div>
+          <div><dt>Direção</dt><dd id="steerValue">0%</dd></div>
+          <div><dt>Comandos</dt><dd id="inputCount">0</dd></div>
+        </dl>
+        <p class="hint">Meta da Fase 0: resposta percebida abaixo de 100 ms e TV estável.</p>
+      </aside>
+    </section>
+
+    <footer class="tv-footer">
+      <span>Campeonato · pontos por posição 10 · 8 · 6 · 5 · 4 · 3 · 2 · 1</span>
+      <strong id="selectedGame">Kart do Sofá selecionado</strong>
+    </footer>
+  </main>
+  <script src="/avatars.js"></script>
+  <script src="/tv.js"></script>
+</body>
+</html>
