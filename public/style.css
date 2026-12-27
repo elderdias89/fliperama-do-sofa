@@ -667,3 +667,11 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .decrypto-history-team p{margin:4px 0;color:#cbd5e1}
 .decrypto-notes{background:rgba(255,255,255,.06);border-radius:14px;padding:10px 14px;margin:10px 0;text-align:left}
 .decrypto-notes p{margin:4px 0}
+/* Hub com 9 máquinas: uma fileira só, sofá sempre visível */
+.cabinets{grid-template-columns:repeat(9,minmax(0,1fr));gap:9px}
+.cabinet{min-height:clamp(170px,30vh,300px);padding:10px 5px 12px}
+.cabinet h2{font-size:clamp(.74rem,1.05vw,.98rem)}
+.cabinet p{font-size:.68rem}
+@media (max-height:950px) and (min-width:981px){
+  .cabinet{min-height:clamp(150px,27vh,230px)}
+}
