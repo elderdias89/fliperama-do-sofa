@@ -153,8 +153,22 @@ function renderState(nextState) {
 }
 
 let gameTimerInterval = null;
+let lastSoundKey = '';
+function gameSounds(g) {
+  if (!g) { lastSoundKey = ''; return; }
+  const key = `${g.id}:${g.phase}:${g.round || ''}:${g.index ?? ''}:${g.step ?? ''}`;
+  if (key === lastSoundKey) return;
+  const first = !lastSoundKey;
+  lastSoundKey = key;
+  if (first) return;
+  if (g.phase === 'finished') window.FliperamaSound?.play('win');
+  else if (g.phase === 'reveal' || g.phase === 'round-end') window.FliperamaSound?.play('reveal');
+  else if (g.id === 'stop' && g.phase === 'contest') window.FliperamaSound?.play('stop');
+  else if (['question', 'writing', 'drawing', 'clue', 'playing'].includes(g.phase)) window.FliperamaSound?.play('start');
+}
 function renderGameStage() {
   const g = state?.game;
+  gameSounds(state?.mode === 'game' ? g : null);
   const show = state?.mode === 'game' && g;
   els.gameStage.classList.toggle('hidden', !show);
   clearInterval(gameTimerInterval);

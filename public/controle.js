@@ -1,4 +1,7 @@
 'use strict';
+document.addEventListener('click', (e) => {
+  if (e.target.closest('button')) window.FliperamaSound?.play('click');
+});
 
 const COLORS = ['#38bdf8', '#fbbf24', '#e879f9', '#22c55e', '#fb7185', '#a78bfa', '#f97316', '#2dd4bf', '#34d399', '#fb923c', '#c084fc', '#14b8a6', '#fda4af', '#60a5fa', '#a3e635', '#ec4899'];
 const SYMBOLS = ['▲', '●', '■', '◆', '★', '♥', '✦', '⬟'];
