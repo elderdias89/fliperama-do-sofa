@@ -263,6 +263,7 @@ function startDevaneio(room) {
 }
 function devaneioReveal(room) {
   const g = room.game;
+  if (!g || g.id !== 'devaneio') return;
   const correct = g.played.get(g.storytellerId);
   const voters = g.playerIds.filter((pid) => pid !== g.storytellerId);
   const hits = voters.filter((pid) => g.votes.get(pid) === correct).length;
@@ -543,7 +544,7 @@ function scheduleBots(room) {
   if (!acts.length) return;
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
-    acts.forEach((act, i) => setTimeout(act, i * 900));
+    acts.forEach((act, i) => setTimeout(() => { if (room.game === g) act(); }, i * 900));
   }, 1400);
 }
 
