@@ -22,13 +22,13 @@ const AVATARS = [
 ];
 const avatarSrc = (id) => window.MONSTER_AVATARS[id] || window.MONSTER_AVATARS['monstro-azul'];
 const GAME_STYLE = {
-  kart: { icon: '🏎', color: '#ef4444', detail: 'Primeira pessoa · 3 voltas' },
-  arena: { icon: '💣', color: '#7c3aed', detail: 'Bombas e monstros' },
-  golfe: { icon: '⛳', color: '#22c55e', detail: '9 buracos simultâneos' },
-  boliche: { icon: '🎳', color: '#06b6d4', detail: 'Deslize e efeito' },
-  desenha: { icon: '🎨', color: '#ec4899', detail: 'Um desenha, todos adivinham' },
-  stop: { icon: 'S', color: '#14b8a6', detail: 'Letra e categorias' },
-  quiz: { icon: '?', color: '#3b82f6', detail: '10 perguntas rápidas' },
+  kart: { color: '#ef4444', detail: 'Primeira pessoa · 3 voltas' },
+  arena: { color: '#7c3aed', detail: 'Bombas e monstros' },
+  golfe: { color: '#22c55e', detail: '9 buracos simultâneos' },
+  boliche: { color: '#06b6d4', detail: 'Deslize e efeito' },
+  desenha: { color: '#ec4899', detail: 'Um desenha, todos adivinham' },
+  stop: { color: '#14b8a6', detail: 'Letra e categorias' },
+  quiz: { color: '#3b82f6', detail: '10 perguntas rápidas' },
 };
 
 const els = {
@@ -253,7 +253,7 @@ function renderTestGame() {
   els.testChips.innerHTML = Object.keys(TEST_TITLES).map((id) => {
     const style = GAME_STYLE[id];
     const short={kart:'Kart',arena:'Arena',golfe:'Golfe',boliche:'Boliche',desenha:'Desenha',stop:'Stop',quiz:'Quiz'}[id];
-    return `<button type="button" data-test-game="${id}" class="${id === testGame ? 'selected' : ''}" style="--game:${style.color}"><span>${style.icon}</span><small>${short}</small></button>`;
+    return `<button type="button" data-test-game="${id}" class="${id === testGame ? 'selected' : ''}" style="--game:${style.color}"><span class="chip-icon">${window.GAME_ICONS[id] || ''}</span><small>${short}</small></button>`;
   }).join('');
   els.testChips.querySelectorAll('[data-test-game]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -397,14 +397,16 @@ bindHold(golfButton,
       if (lab.power >= 100) { lab.power = 100; golfDir = -1; }
       if (lab.power <= 0) { lab.power = 0; golfDir = 1; }
       golfBar.style.width = `${lab.power}%`;
-      els.steerLabel.textContent = `${lab.power}%`;
+      const meters = (lab.power * 0.35).toFixed(1).replace('.', ',');
+      document.querySelector('#golfDistance').textContent = `vai a ${meters} m · buraco a 18 m`;
+      els.steerLabel.textContent = `${meters} m`;
       sendLab();
     }, 50);
   },
   () => {
     clearInterval(golfTimer);
     lab.shot = true;
-    golfButton.textContent = `Tacada de ${lab.power}%! Segure para outra`;
+    golfButton.textContent = `Tacada de ${(lab.power * 0.35).toFixed(1).replace('.', ',')} m! Segure para outra`;
     sendLab();
     navigator.vibrate?.(45);
     setTimeout(() => { lab.shot = false; lab.power = 0; golfBar.style.width = '0%'; sendLab(); }, 900);
@@ -422,14 +424,23 @@ function bowlPoint(event) {
     time: performance.now(),
   };
 }
-function placeBowlBall(x) {
+function placeBowlBall(x, y = 0.86) {
   bowlBall.style.left = `${8 + x * 84}%`;
+  bowlBall.style.bottom = `${Math.max(4, (1 - y) * 88)}%`;
+  const scale = 1 - Math.max(0, 0.86 - y) * 0.55;
+  bowlBall.style.transform = `translateX(-50%) scale(${scale})`;
+}
+const bowlPath = document.querySelector('#bowlPath');
+function drawBowlTrail(points) {
+  bowlPath.setAttribute('d', points.map((point, i) =>
+    `${i === 0 ? 'M' : 'L'} ${(8 + point.x * 84).toFixed(1)} ${(point.y * 100).toFixed(1)}`).join(' '));
 }
 placeBowlBall(0.5);
 bowlPad.addEventListener('pointerdown', (event) => {
   bowlPad.setPointerCapture(event.pointerId);
   const point = bowlPoint(event);
   bowlGesture = { points: [point], startX: point.x };
+  drawBowlTrail([point]);
   lab.position = Math.round((point.x * 2 - 1) * 100) / 100;
   lab.thrown = false;
   placeBowlBall(point.x);
@@ -440,11 +451,19 @@ bowlPad.addEventListener('pointermove', (event) => {
   if (!bowlGesture) return;
   const point = bowlPoint(event);
   bowlGesture.points.push(point);
+  // A bola acompanha o dedo pela pista, com rastro da curva.
+  placeBowlBall(point.x, point.y);
+  drawBowlTrail(bowlGesture.points);
   if (point.y > 0.72) {
-    // Ainda posicionando: bola acompanha o dedo na linha de falta.
     lab.position = Math.round((point.x * 2 - 1) * 100) / 100;
     bowlGesture.startX = point.x;
-    placeBowlBall(point.x);
+  } else {
+    const first = bowlGesture.points.find((pt) => pt.y <= 0.72) || bowlGesture.points[0];
+    const dy = Math.max(0, first.y - point.y);
+    const dt = Math.max(70, point.time - first.time);
+    const power = Math.max(0, Math.min(100, Math.round((dy / dt) * 52000)));
+    const curve = point.x - bowlGesture.startX;
+    bowlHint.textContent = `força ${power}%${curve > 0.08 ? ' · curvando ↪' : curve < -0.08 ? ' · curvando ↩' : ' · reta ↑'}`;
   }
 });
 bowlPad.addEventListener('pointerup', (event) => {
@@ -473,7 +492,7 @@ bowlPad.addEventListener('pointerup', (event) => {
   bowlGesture = null;
   sendLab();
   navigator.vibrate?.(45);
-  setTimeout(() => { lab.thrown = false; bowlHint.textContent = 'arraste a bola e deslize ↑'; sendLab(); }, 1400);
+  setTimeout(() => { lab.thrown = false; bowlHint.textContent = 'arraste a bola e deslize ↑'; placeBowlBall(0.5); drawBowlTrail([]); sendLab(); }, 1400);
 });
 bowlPad.addEventListener('pointercancel', () => { bowlGesture = null; });
 

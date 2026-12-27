@@ -92,8 +92,9 @@
 
       <div data-test-section="golfe" class="hidden">
         <p class="hint center">Arraste para mirar. Segure para carregar a força e solte para tacar.</p>
-        <div id="aimPad" class="aim-pad"><span id="aimArrow">↑</span><small>arraste para mirar</small></div>
-        <div class="power-meter"><i id="golfPowerBar"></i></div>
+        <div id="aimPad" class="aim-pad"><span id="aimArrow">↑</span><small>arraste para mirar</small><b id="golfDistance">buraco a 18 m</b></div>
+        <div class="power-meter"><i id="golfPowerBar"></i><em class="hole-mark" title="buraco"></em></div>
+        <div class="power-scale"><span>0 m</span><span>10 m</span><span>20 m</span><span>35 m máx</span></div>
         <button id="golfShotButton" class="primary-button big" type="button">Segure para carregar</button>
       </div>
 
@@ -102,7 +103,7 @@
         <div id="bowlPad" class="bowl-pad lane">
           <div class="lane-pins">🎳</div>
           <div class="lane-arrows">▲ ▲ ▲</div>
-          <span id="bowlBall" class="bowl-ball">●</span>
+          <svg id="bowlTrail" class="bowl-trail" viewBox="0 0 100 100" preserveAspectRatio="none"><path id="bowlPath" d="" /></svg><span id="bowlBall" class="bowl-ball">●</span>
           <small id="bowlHint">arraste a bola e deslize ↑</small>
         </div>
       </div>
@@ -135,6 +136,7 @@
     </section>
   </main>
   <script src="/avatars.js"></script>
+  <script src="/icons.js"></script>
   <script src="/controle.js"></script>
 </body>
 </html>

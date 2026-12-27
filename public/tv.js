@@ -1,13 +1,13 @@
 'use strict';
 
 const GAME_STYLE = {
-  kart: { icon: '🏎', color: '#ef4444', detail: '1ª pessoa · 2–8' },
-  arena: { icon: '💣', color: '#7c3aed', detail: 'monstros · 2–8' },
-  golfe: { icon: '⛳', color: '#22c55e', detail: '9 buracos · 1–8' },
-  boliche: { icon: '🎳', color: '#06b6d4', detail: '10 frames · 1–8' },
-  desenha: { icon: '🎨', color: '#ec4899', detail: 'desenho · 3–12' },
-  stop: { icon: 'S', color: '#14b8a6', detail: 'palavras · 2–12' },
-  quiz: { icon: '?', color: '#3b82f6', detail: 'trivia · 1–12' },
+  kart: { color: '#ef4444', detail: '1ª pessoa · 2–8' },
+  arena: { color: '#7c3aed', detail: 'monstros · 2–8' },
+  golfe: { color: '#22c55e', detail: '9 buracos · 1–8' },
+  boliche: { color: '#06b6d4', detail: '10 frames · 1–8' },
+  desenha: { color: '#ec4899', detail: 'desenho · 3–12' },
+  stop: { color: '#14b8a6', detail: 'palavras · 2–12' },
+  quiz: { color: '#3b82f6', detail: 'trivia · 1–12' },
 };
 
 const els = {
@@ -82,7 +82,7 @@ function renderState(nextState) {
     const votes = state.votes[game.id] || 0;
     return `
       <button class="cabinet ${game.id === state.selectedGame ? 'selected' : ''}" data-game="${game.id}" style="--game:${style.color}" type="button">
-        <span class="screen">${style.icon}</span>
+        <span class="screen game-icon">${window.GAME_ICONS[id] || ''}</span>
         <h2>${escapeHtml(game.name)}</h2>
         <p>${style.detail}</p>
         <span class="controls"><i></i><i></i><i></i></span>
