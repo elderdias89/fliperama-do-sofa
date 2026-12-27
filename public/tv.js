@@ -472,7 +472,6 @@ function connect() {
 
 els.playButton.addEventListener('click', () => send({ type: 'tv:start-game' }));
 document.querySelector('#exitRaceButton').addEventListener('click', () => send({ type: 'tv:set-mode', mode: 'lobby' }));
-});
 
 // Medidor de FPS real da TV.
 let frames = 0;
