@@ -13,6 +13,7 @@ const GAME_STYLE = {
   ludo: { color: '#f59e0b', detail: 'tabuleiro · 2–4' },
   velha: { color: '#a855f7', detail: 'clássico · 2' },
   devaneio: { color: '#8b5cf6', detail: 'sonhos · 3–12' },
+  telefone: { color: '#f59e0b', detail: 'desenho · 3–12' },
 };
 const QUIZ_SYMBOLS = ['▲', '●', '■', '◆'];
 const QUIZ_COLORS = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];
@@ -106,7 +107,7 @@ function renderState(nextState) {
   els.selectedGame.textContent = selected ? `${selected.name} selecionado` : '';
 
   els.cabinets.innerHTML = state.games.filter((game) => (state.simpleGames || []).includes(game.id)).map((game) => {
-    const style = GAME_STYLE[game.id];
+    const style = GAME_STYLE[game.id] || { color: '#64748b', detail: '' };
     const votes = state.votes[game.id] || 0;
     return `
       <button class="cabinet ${game.id === state.selectedGame ? 'selected' : ''}" data-game="${game.id}" style="--game:${style.color}" type="button">
