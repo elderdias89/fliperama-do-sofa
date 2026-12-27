@@ -253,7 +253,7 @@ function renderTestGame() {
   els.testChips.innerHTML = Object.keys(TEST_TITLES).map((id) => {
     const style = GAME_STYLE[id];
     const short={kart:'Kart',arena:'Arena',golfe:'Golfe',boliche:'Boliche',desenha:'Desenha',stop:'Stop',quiz:'Quiz'}[id];
-    return `<button type="button" data-test-game="${id}" class="${id === testGame ? 'selected' : ''}" style="--game:${style.color}"><span class="chip-icon">${window.GAME_ICONS[id] || ''}</span><small>${short}</small></button>`;
+    return `<button type="button" data-test-game="${id}" class="${id === testGame ? 'selected' : ''}" style="--game:${style.color}"><span class="chip-icon">${(window.GAME_ICONS || {})[id] || ''}</span><small>${short}</small></button>`;
   }).join('');
   els.testChips.querySelectorAll('[data-test-game]').forEach((button) => {
     button.addEventListener('click', () => {

@@ -82,7 +82,7 @@ function renderState(nextState) {
     const votes = state.votes[game.id] || 0;
     return `
       <button class="cabinet ${game.id === state.selectedGame ? 'selected' : ''}" data-game="${game.id}" style="--game:${style.color}" type="button">
-        <span class="screen game-icon">${window.GAME_ICONS[id] || ''}</span>
+        <span class="screen game-icon">${(window.GAME_ICONS || {})[id] || ''}</span>
         <h2>${escapeHtml(game.name)}</h2>
         <p>${style.detail}</p>
         <span class="controls"><i></i><i></i><i></i></span>
