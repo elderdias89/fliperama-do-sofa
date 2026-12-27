@@ -88,6 +88,10 @@ async function main() {
 
     send(tv, { type: 'tv:set-mode', mode: 'input-test' });
     await waitFor(phone, (m) => m.type === 'room:state' && m.state.mode === 'input-test');
+    send(tv, { type: 'tv:set-mode', mode: 'kart-race' });
+    await waitFor(phone, (m) => m.type === 'room:state' && m.state.mode === 'kart-race');
+    send(tv, { type: 'tv:set-mode', mode: 'lobby' });
+    await waitFor(phone, (m) => m.type === 'room:state' && m.state.mode === 'lobby');
 
     send(phone, { type: 'player:input', steer: 0.75, brake: false, item: true, turbo: true, seq: 1 });
     const input = await waitFor(tv, (m) => m.type === 'player:input');

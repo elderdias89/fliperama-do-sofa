@@ -20,6 +20,9 @@ const els = {
   readyCount: document.querySelector('#readyCount'),
   selectedGame: document.querySelector('#selectedGame'),
   modeButton: document.querySelector('#modeButton'),
+  playButton: document.querySelector('#playButton'),
+  kartRace: document.querySelector('#kartRace'),
+  raceResult: document.querySelector('#raceResult'),
   connectionStatus: document.querySelector('#connectionStatus'),
   fps: document.querySelector('#fps'),
   inputPlayer: document.querySelector('#inputPlayer'),
@@ -67,6 +70,19 @@ function renderState(nextState) {
   els.connectedCount.textContent = state.connectedCount;
   els.readyCount.textContent = state.readyCount;
   els.modeButton.textContent = state.mode === 'input-test' ? 'Voltar ao hub' : 'Testar os controles';
+  els.playButton.classList.toggle('hidden', !(state.selectedGame === 'kart' && state.mode === 'lobby'));
+  const racing = state.mode === 'kart-race';
+  els.kartRace.classList.toggle('hidden', !racing);
+  if (racing && !window.KartRace.isRunning()) {
+    els.raceResult.classList.add('hidden');
+    window.KartRace.start(state.players, (sorted) => {
+      els.raceResult.innerHTML = `<h2>🏁 Fim da corrida!</h2>` + sorted.map((r) =>
+        `<p class="${r.human ? 'human' : ''}">${r.place}º ${escapeHtml(r.name)}${r.finishedAt ? ` · ${r.finishedAt.toFixed(1)}s` : ''}</p>`).join('')
+        + '<p class="hint">Toque em ✕ para voltar ao hub</p>';
+      els.raceResult.classList.remove('hidden');
+    });
+  }
+  if (!racing && window.KartRace.isRunning()) window.KartRace.stop();
   els.inputCard.classList.toggle('hidden', state.mode !== 'input-test');
   els.tvMain.classList.toggle('testing', state.mode === 'input-test');
 
@@ -241,6 +257,7 @@ function connect() {
       renderState(message.state);
     }
     if (message.type === 'player:input') {
+      window.KartRace.setInput(message.playerId, message.input);
       activeInputPlayerId = message.playerId;
       inputCount += 1;
       els.inputCount.textContent = inputCount;
@@ -277,6 +294,8 @@ function connect() {
   });
 }
 
+els.playButton.addEventListener('click', () => send({ type: 'tv:set-mode', mode: 'kart-race' }));
+document.querySelector('#exitRaceButton').addEventListener('click', () => send({ type: 'tv:set-mode', mode: 'lobby' }));
 els.modeButton.addEventListener('click', () => {
   if (!state) return;
   send({ type: 'tv:set-mode', mode: state.mode === 'input-test' ? 'lobby' : 'input-test' });

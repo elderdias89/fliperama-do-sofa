@@ -146,13 +146,17 @@ function renderState(nextState) {
   els.readyButton.classList.toggle('is-ready', player.ready);
 
   const chosen = state.games.find((game) => game.id === state.selectedGame);
-  els.hostChoice.textContent = chosen ? `${GAME_STYLE[chosen.id].icon} ${chosen.name}` : 'Aguardando a escolha na TV…';
+  els.hostChoice.textContent = chosen ? chosen.name : 'Aguardando a escolha na TV…';
 
-  if (player.testGame && player.testGame !== testGame && state.mode === 'input-test') {
+  const racing = state.mode === 'kart-race';
+  if (racing) testGame = 'kart';
+  else if (player.testGame && player.testGame !== testGame && state.mode === 'input-test') {
     testGame = player.testGame;
   }
   renderTestGame();
-  showPanel(state.mode === 'input-test' ? 'test' : 'lobby');
+  document.querySelector('#testChips').classList.toggle('hidden', racing);
+  document.querySelector('#testTitle').textContent = racing ? 'Kart do Sofá — corrida!' : document.querySelector('#testTitle').textContent;
+  showPanel(state.mode === 'input-test' || racing ? 'test' : 'lobby');
 }
 
 function startPing() {
@@ -301,8 +305,26 @@ els.readyButton.addEventListener('click', () => {
   send({ type: 'player:ready', ready: !player?.ready });
   navigator.vibrate?.(25);
 });
-bindHold(els.leftButton, () => setSteer(-1), () => setSteer(0));
-bindHold(els.rightButton, () => setSteer(1), () => setSteer(0));
+// Direção progressiva: segurar gira cada vez mais, soltar volta ao centro suave.
+// Toque rápido = ajuste fino; segurar = curva fechada. Como volante de verdade.
+let steerTarget = 0;
+let steerTimer = null;
+function steerLoop() {
+  const step = steerTarget === 0 ? 0.14 : 0.075; // volta ao centro mais rápido
+  const diff = steerTarget - input.steer;
+  if (Math.abs(diff) <= step) {
+    setSteer(steerTarget);
+    clearInterval(steerTimer); steerTimer = null;
+    return;
+  }
+  setSteer(input.steer + Math.sign(diff) * step);
+}
+function holdSteer(target) {
+  steerTarget = target;
+  if (!steerTimer) steerTimer = setInterval(steerLoop, 33);
+}
+bindHold(els.leftButton, () => holdSteer(-1), () => holdSteer(0));
+bindHold(els.rightButton, () => holdSteer(1), () => holdSteer(0));
 bindHold(els.brakeButton, () => { input.brake = true; sendInput(); }, () => { input.brake = false; sendInput(); });
 bindHold(els.itemButton, () => { input.item = true; sendInput(); navigator.vibrate?.(20); }, () => { input.item = false; sendInput(); });
 bindHold(els.turboButton, () => { input.turbo = true; sendInput(); }, () => { input.turbo = false; sendInput(); });
@@ -323,7 +345,7 @@ els.tiltButton.addEventListener('click', async () => {
 });
 
 window.addEventListener('deviceorientation', (event) => {
-  if (!tiltEnabled || state?.mode !== 'input-test') return;
+  if (!tiltEnabled || !['input-test', 'kart-race'].includes(state?.mode)) return;
   const angle = screen.orientation?.angle || window.orientation || 0;
   const raw = Math.abs(angle) === 90 ? event.beta : event.gamma;
   if (raw == null) return;

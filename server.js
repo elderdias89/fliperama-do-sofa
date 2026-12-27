@@ -266,7 +266,7 @@ wss.on('connection', (ws) => {
         room.selectedGame = message.gameId;
         broadcast(room);
       }
-      if (message.type === 'tv:set-mode' && ['lobby', 'input-test'].includes(message.mode)) {
+      if (message.type === 'tv:set-mode' && ['lobby', 'input-test', 'kart-race'].includes(message.mode)) {
         room.mode = message.mode;
         broadcast(room);
       }

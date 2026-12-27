@@ -30,6 +30,7 @@
         <p class="join-url" id="joinUrl">Criando sala…</p>
         <div class="room-code"><span>SALA</span><strong id="roomCode">----</strong></div>
         <p class="hint">Aponte a câmera ou digite o código no celular.</p>
+        <button id="playButton" class="primary-button play-button hidden" type="button">▶ Jogar Kart do Sofá</button>
         <button id="modeButton" class="primary-button" type="button">Testar os controles</button>
         <p id="connectionStatus" class="status">Conectando…</p>
       </aside>
@@ -68,8 +69,14 @@
       <strong id="selectedGame">Kart do Sofá selecionado</strong>
     </footer>
   </main>
+    <section id="kartRace" class="kart-race hidden" aria-label="Corrida do Kart">
+      <canvas id="kartCanvas"></canvas>
+      <button id="exitRaceButton" class="exit-race" type="button">✕ Sair da corrida</button>
+      <div id="raceResult" class="race-result hidden"></div>
+    </section>
   <script src="/avatars.js?v=20261227c"></script>
   <script src="/icons.js?v=20261227c"></script>
-  <script src="/tv.js?v=20261227c"></script>
+  <script src="/kart.js?v=20261227d"></script>
+  <script src="/tv.js?v=20261227d"></script>
 </body>
 </html>
