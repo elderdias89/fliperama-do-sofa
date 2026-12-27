@@ -592,3 +592,4 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .card-zoom img{max-width:min(92vw,430px);max-height:72vh;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .card-zoom-close{position:absolute;top:16px;right:16px;width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:24px;cursor:pointer}
 .card-zoom-choose{min-width:min(92vw,430px)}
+.dream-hand button.own-card{opacity:.55}

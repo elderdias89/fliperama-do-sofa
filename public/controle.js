@@ -235,9 +235,9 @@ function renderDevaneioPanel(g) {
     els.gameContent.innerHTML = `${head}
       <p class="quiz-phone-status">Qual é a carta de ${nameOf(g.storytellerId)}?</p>
       <div class="dream-hand">${g.table.map((card) => `
-        <button type="button" data-dream-vote="${card}" ${card === g.myCard ? 'disabled' : ''}>
+        <button type="button" data-dream-vote="${card}" class="${card === g.myCard ? 'own-card' : ''}">
           <img src="${window.DEVANEIO_CARDS[card]}" alt=""></button>`).join('')}</div>
-      <p class="hint center">Sua carta está apagada — não vale votar nela.</p>`;
+      <p class="hint center">Toque para ver maior. Sua carta está apagada — não vale votar nela.</p>`;
     els.gameContent.querySelectorAll('[data-dream-vote]').forEach((b) =>
       b.addEventListener('click', () => {
         const card = Number(b.dataset.dreamVote);
