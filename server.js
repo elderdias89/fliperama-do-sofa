@@ -99,7 +99,8 @@ function publicGame(room, playerId = null) {
       id: 'quiz', phase: g.phase, index: g.index, total: g.questions.length,
       category: g.current?.[0] || '', question: g.current?.[1] || '',
       options: g.options, correctIndex: g.phase === 'reveal' || g.phase === 'finished' ? g.correctIndex : null,
-      endsAt: g.endsAt, answeredCount: g.answers.size, timeLimit: g.timeLimit,
+      endsAt: g.endsAt, endsInMs: g.endsAt ? Math.max(0, g.endsAt - Date.now()) : null,
+      answeredCount: g.answers.size, timeLimit: g.timeLimit,
       scores: [...g.scores.entries()].map(([playerId, score]) => ({ playerId, score }))
         .sort((a, b) => b.score - a.score),
       lastPoints: g.lastPoints,
@@ -109,6 +110,7 @@ function publicGame(room, playerId = null) {
     return {
       id: 'stop', phase: g.phase, round: g.round, totalRounds: g.totalRounds,
       letter: g.letter, categories: g.categories, endsAt: g.endsAt,
+      endsInMs: g.endsAt ? Math.max(0, g.endsAt - Date.now()) : null,
       answeredCount: g.answers.size, playerCount: g.playerIds.length,
       stopperId: g.stopperId,
       answers: g.phase === 'writing' ? {} : Object.fromEntries(g.answers),

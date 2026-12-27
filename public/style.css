@@ -584,3 +584,7 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .cfg-row.center{justify-content:center}
 .cfg-chip.big{padding:12px 22px;font-size:19px}
 .quiz-setup-title{margin:30px 0 14px;font-size:32px}
+.cabinets{grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+.cabinet{padding:10px 6px}
+.cabinet .screen{height:84px}
+.cabinet h3{font-size:16px}

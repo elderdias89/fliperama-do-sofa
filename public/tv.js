@@ -234,8 +234,9 @@ function renderGameStage() {
         <div class="quiz-scores">${scoreboard}</div>
         <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
       </div>`;
+    const deadline = Date.now() + (g.endsInMs ?? Math.max(0, g.endsAt - Date.now()));
     const tick = () => {
-      const left = Math.max(0, (g.endsAt - Date.now()) / 1000);
+      const left = Math.max(0, (deadline - Date.now()) / 1000);
       const timer = document.querySelector('#quizTimer');
       const fill = document.querySelector('#quizBarFill');
       if (timer) timer.textContent = g.phase === 'question' ? `${Math.ceil(left)}s` : '…';
@@ -397,9 +398,10 @@ function renderStop(g) {
       <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
     </div>`;
   if (g.phase === 'writing') {
+    const deadline = Date.now() + (g.endsInMs ?? Math.max(0, g.endsAt - Date.now()));
     const tick = () => {
       const el = document.querySelector('#stopTimer');
-      if (el) el.textContent = `${Math.max(0, Math.ceil((g.endsAt - Date.now()) / 1000))}s`;
+      if (el) el.textContent = `${Math.max(0, Math.ceil((deadline - Date.now()) / 1000))}s`;
     };
     tick();
     gameTimerInterval = setInterval(tick, 250);
