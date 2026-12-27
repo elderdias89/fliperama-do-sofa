@@ -675,3 +675,7 @@ legend { margin-bottom: 9px; font-weight: 900; }
 @media (max-height:950px) and (min-width:981px){
   .cabinet{min-height:clamp(150px,27vh,230px)}
 }
+.pts-ok{color:#4ade80}
+.pts-zero{color:#f87171}
+.stop-table td,.stop-table th{padding:7px 8px}
+.quiz-wrap{padding-top:6px}

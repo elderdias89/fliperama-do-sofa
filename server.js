@@ -195,7 +195,7 @@ function publicGame(room, playerId = null) {
         .reduce((acc, key) => { acc[key] = (acc[key] || 0) + 1; return acc; }, {}),
       scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score }))
         .sort((a, b) => b.score - a.score),
-      lastPoints: g.lastPoints,
+      lastPoints: g.lastPoints, wordPoints: g.wordPoints || {},
     };
   }
   if (g.id === 'telefone') {
@@ -373,9 +373,9 @@ function stopReveal(room) {
   if (!g || g.id !== 'stop' || g.phase !== 'writing') return;
   clearTimeout(g.timer);
   g.phase = 'contest';
-  g.endsAt = Date.now() + 25000;
+  g.endsAt = Date.now() + 45000;
   broadcast(room);
-  g.timer = setTimeout(() => stopScore(room), 25000);
+  g.timer = setTimeout(() => stopScore(room), 45000);
 }
 function normalizeWord(w) {
   return String(w || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -384,6 +384,7 @@ function stopScore(room) {
   const g = room.game;
   if (!g || g.id !== 'stop' || g.phase !== 'contest') return;
   clearTimeout(g.timer);
+  g.wordPoints = {};
   const add = (pid, pts) => {
     g.scores.set(pid, (g.scores.get(pid) || 0) + pts);
     g.lastPoints[pid] = (g.lastPoints[pid] || 0) + pts;
@@ -403,8 +404,10 @@ function stopScore(room) {
       const contestedOut = suspect
         ? contestVotes <= Math.floor((g.playerIds.length - 1) / 2)
         : contestVotes > Math.floor((g.playerIds.length - 1) / 2);
-      if (!validLetter || contestedOut) continue;
-      add(pid, counts[w] > 1 ? 5 : 10);
+      g.wordPoints[pid] = g.wordPoints[pid] || [];
+      if (!validLetter || contestedOut) { g.wordPoints[pid][i] = 0; continue; }
+      g.wordPoints[pid][i] = counts[w] > 1 ? 5 : 10;
+      add(pid, g.wordPoints[pid][i]);
     }
   });
   if (g.stopperId) {
@@ -888,6 +891,7 @@ function devaneioReveal(room) {
   const correct = (g.played.get(g.storytellerId) || [])[0];
   const voters = g.playerIds.filter((pid) => pid !== g.storytellerId);
   const hits = voters.filter((pid) => g.votes.get(pid) === correct).length;
+  g.wordPoints = {};
   const add = (pid, pts) => {
     g.scores.set(pid, (g.scores.get(pid) || 0) + pts);
     g.lastPoints[pid] = (g.lastPoints[pid] || 0) + pts;

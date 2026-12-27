@@ -410,12 +410,13 @@ function renderStop(g) {
             const word = g.answers[pid]?.[i] || '—';
             const contests = g.contestCounts[`${pid}:${i}`] || 0;
             const suspect = (g.suspects || []).includes(`${pid}:${i}`);
-            return `<td class="${contests ? 'contested' : ''}">${escapeHtml(word)}${suspect ? ' <em>⚠️</em>' : ''}${contests ? ` <em>${suspect ? '💾' : '🚫'}${contests}</em>` : ''}</td>`;
+            const pts = g.phase === 'reveal' ? (g.wordPoints?.[pid]?.[i] ?? null) : null;
+            return `<td class="${contests ? 'contested' : ''}">${escapeHtml(word)}${suspect ? ' <em>⚠️</em>' : ''}${contests ? ` <em>${suspect ? '💾' : '🚫'}${contests}</em>` : ''}${pts !== null ? ` <b class="${pts ? 'pts-ok' : 'pts-zero'}">${pts ? `+${pts}` : '0'}</b>` : ''}</td>`;
           }).join('')}
         </tr>`).join('')}
       </table>
       <p class="devaneio-hint">${g.phase === 'contest'
-        ? '⚠️ = não está no dicionário. Toque no celular: 🚫 contesta, 💾 salva a palavra!'
+        ? '⏱️ <strong id="stopTimer">--</strong> para validar no celular: 🚫 contesta, 💾 salva a ⚠️. Maioria dos outros decide!'
         : 'Única vale 10 · repetida vale 5 · STOP válido +5'}</p>
       <div class="quiz-scores">${scoreboard}</div>
       <div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">
