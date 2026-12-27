@@ -137,6 +137,23 @@ let quizChoice = null;
 let quizQuestionIndex = -1;
 let devaneioChoice = null;
 let devaneioRoundSeen = -1;
+function openCardZoom(card, actionLabel, onChoose) {
+  document.querySelector('#cardZoom')?.remove();
+  const zoom = document.createElement('div');
+  zoom.id = 'cardZoom';
+  zoom.className = 'card-zoom';
+  zoom.innerHTML = `
+    <button class="card-zoom-close" type="button" aria-label="Fechar">✕</button>
+    <img src="${window.DEVANEIO_CARDS[card]}" alt="">
+    ${actionLabel ? `<button class="primary-button big card-zoom-choose" type="button">${actionLabel}</button>` : ''}`;
+  document.body.appendChild(zoom);
+  zoom.querySelector('.card-zoom-close').addEventListener('click', () => zoom.remove());
+  zoom.addEventListener('click', (e) => { if (e.target === zoom) zoom.remove(); });
+  zoom.querySelector('.card-zoom-choose')?.addEventListener('click', () => {
+    zoom.remove();
+    onChoose();
+  });
+}
 function renderDevaneioPanel(g) {
   if (g.round !== devaneioRoundSeen) { devaneioRoundSeen = g.round; devaneioChoice = null; }
   const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
@@ -164,14 +181,21 @@ function renderDevaneioPanel(g) {
     }
     els.gameContent.dataset.devaneioClue = String(g.round);
     els.gameContent.innerHTML = `${head}
-      <p class="quiz-phone-status">Sua vez de sonhar! Escolha uma carta e uma dica vaga.</p>
+      <p class="quiz-phone-status">Sua vez de sonhar! Toque numa carta para ver maior.</p>
       <div class="dream-hand">${g.hand.map((card) => `
         <button type="button" data-dream-card="${card}" class="${devaneioChoice === card ? 'selected' : ''}">
           <img src="${window.DEVANEIO_CARDS[card]}" alt=""></button>`).join('')}</div>
       <input id="clueInput" class="clue-input" maxlength="60" placeholder="Sua dica… ex.: domingo de manhã">
       <button id="clueSend" class="primary-button big" type="button">Enviar dica</button>`;
     els.gameContent.querySelectorAll('[data-dream-card]').forEach((b) =>
-      b.addEventListener('click', () => { devaneioChoice = Number(b.dataset.dreamCard); navigator.vibrate?.(20); renderDevaneioPanel(g); }));
+      b.addEventListener('click', () => {
+        const card = Number(b.dataset.dreamCard);
+        openCardZoom(card, 'Escolher essa carta', () => {
+          devaneioChoice = card;
+          navigator.vibrate?.(20);
+          renderDevaneioPanel(g);
+        });
+      }));
     document.querySelector('#clueSend').addEventListener('click', () => {
       if (devaneioChoice === null) { alert('Escolha uma carta primeiro.'); return; }
       const clue = document.querySelector('#clueInput').value.trim();
@@ -193,7 +217,13 @@ function renderDevaneioPanel(g) {
       <div class="dream-hand">${g.hand.map((card) => `
         <button type="button" data-dream-play="${card}"><img src="${window.DEVANEIO_CARDS[card]}" alt=""></button>`).join('')}</div>`;
     els.gameContent.querySelectorAll('[data-dream-play]').forEach((b) =>
-      b.addEventListener('click', () => { navigator.vibrate?.(30); send({ type: 'player:devaneio-play', card: Number(b.dataset.dreamPlay) }); }));
+      b.addEventListener('click', () => {
+        const card = Number(b.dataset.dreamPlay);
+        openCardZoom(card, 'Jogar essa carta', () => {
+          navigator.vibrate?.(30);
+          send({ type: 'player:devaneio-play', card });
+        });
+      }));
     return;
   }
   if (g.phase === 'vote') {
@@ -209,7 +239,13 @@ function renderDevaneioPanel(g) {
           <img src="${window.DEVANEIO_CARDS[card]}" alt=""></button>`).join('')}</div>
       <p class="hint center">Sua carta está apagada — não vale votar nela.</p>`;
     els.gameContent.querySelectorAll('[data-dream-vote]').forEach((b) =>
-      b.addEventListener('click', () => { navigator.vibrate?.(30); send({ type: 'player:devaneio-vote', card: Number(b.dataset.dreamVote) }); }));
+      b.addEventListener('click', () => {
+        const card = Number(b.dataset.dreamVote);
+        openCardZoom(card, card === g.myCard ? null : 'Votar nessa carta', () => {
+          navigator.vibrate?.(30);
+          send({ type: 'player:devaneio-vote', card });
+        });
+      }));
     return;
   }
   const myPoints = g.lastPoints[playerId] || 0;
