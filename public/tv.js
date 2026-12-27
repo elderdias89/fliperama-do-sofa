@@ -12,6 +12,7 @@ const GAME_STYLE = {
   cartas: { color: '#f43f5e', detail: 'cartas · 2–8' },
   ludo: { color: '#f59e0b', detail: 'tabuleiro · 2–4' },
   velha: { color: '#a855f7', detail: 'clássico · 2' },
+  devaneio: { color: '#8b5cf6', detail: 'sonhos · 3–12' },
 };
 const QUIZ_SYMBOLS = ['▲', '●', '■', '◆'];
 const QUIZ_COLORS = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];
@@ -48,6 +49,7 @@ const els = {
   metricLabel: document.querySelector('#metricLabel'),
   tvMain: document.querySelector('.tv-main'),
   gameStage: document.querySelector('#gameStage'),
+  quizConfig: document.querySelector('#quizConfig'),
 };
 
 let socket;
@@ -76,12 +78,12 @@ function renderState(nextState) {
   els.roomCode.textContent = state.code;
   els.connectedCount.textContent = state.connectedCount;
   els.readyCount.textContent = state.readyCount;
-  els.modeButton.textContent = state.mode === 'input-test' ? 'Voltar ao hub' : 'Testar os controles';
-  const playable = ['quiz', 'kart'].includes(state.selectedGame);
+  const playable = ['quiz', 'kart', 'devaneio'].includes(state.selectedGame);
   els.playButton.classList.toggle('hidden', !(playable && state.mode === 'lobby'));
   const selectedName = state.games.find((g) => g.id === state.selectedGame)?.name || '';
   els.playButton.textContent = `▶ Jogar ${selectedName}`;
   renderGameStage();
+  renderQuizConfig();
   const racing = state.mode === 'kart-race';
   els.kartRace.classList.toggle('hidden', !racing);
   if (racing && window.KartRace && !window.KartRace.isRunning()) {
@@ -144,6 +146,38 @@ function renderState(nextState) {
   }
 }
 
+function renderQuizConfig() {
+  const show = state.selectedGame === 'quiz' && state.mode === 'lobby';
+  els.quizConfig.classList.toggle('hidden', !show);
+  if (!show) { els.quizConfig.innerHTML = ''; return; }
+  const cfg = state.quizConfig || { time: 15, count: 10, difficulty: 'misturado', categories: [] };
+  const chip = (label, active, attrs) =>
+    `<button type="button" class="cfg-chip ${active ? 'active' : ''}" ${attrs}>${label}</button>`;
+  els.quizConfig.innerHTML = `
+    <p class="cfg-label">Tempo por pergunta</p>
+    <div class="cfg-row">${[10, 15, 20, 30].map((t) => chip(`${t}s`, cfg.time === t, `data-cfg-time="${t}"`)).join('')}</div>
+    <p class="cfg-label">Perguntas</p>
+    <div class="cfg-row">${[5, 10, 15].map((n) => chip(String(n), cfg.count === n, `data-cfg-count="${n}"`)).join('')}</div>
+    <p class="cfg-label">Dificuldade</p>
+    <div class="cfg-row">${[['misturado', 'Misturado'], ['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']]
+      .map(([v, label]) => chip(label, cfg.difficulty === v, `data-cfg-diff="${v}"`)).join('')}</div>
+    <p class="cfg-label">Temas ${cfg.categories.length ? `(${cfg.categories.length})` : '(todos)'}</p>
+    <div class="cfg-row wrap">${(state.quizCategories || []).map((c) =>
+      chip(c, cfg.categories.includes(c), `data-cfg-cat="${escapeHtml(c)}"`)).join('')}</div>`;
+  els.quizConfig.querySelectorAll('[data-cfg-time]').forEach((b) =>
+    b.addEventListener('click', () => send({ type: 'tv:quiz-config', time: Number(b.dataset.cfgTime) })));
+  els.quizConfig.querySelectorAll('[data-cfg-count]').forEach((b) =>
+    b.addEventListener('click', () => send({ type: 'tv:quiz-config', count: Number(b.dataset.cfgCount) })));
+  els.quizConfig.querySelectorAll('[data-cfg-diff]').forEach((b) =>
+    b.addEventListener('click', () => send({ type: 'tv:quiz-config', difficulty: b.dataset.cfgDiff })));
+  els.quizConfig.querySelectorAll('[data-cfg-cat]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const cats = cfg.categories.includes(b.dataset.cfgCat)
+        ? cfg.categories.filter((c) => c !== b.dataset.cfgCat)
+        : [...cfg.categories, b.dataset.cfgCat];
+      send({ type: 'tv:quiz-config', categories: cats });
+    }));
+}
 let gameTimerInterval = null;
 function renderGameStage() {
   const g = state?.game;
@@ -151,6 +185,7 @@ function renderGameStage() {
   els.gameStage.classList.toggle('hidden', !show);
   clearInterval(gameTimerInterval);
   if (!show) { els.gameStage.innerHTML = ''; return; }
+  if (g.id === 'devaneio') { renderDevaneio(g); return; }
   if (g.id !== 'quiz') return;
   const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
   const avatarOf = (id) => {
@@ -200,7 +235,7 @@ function renderGameStage() {
       const timer = document.querySelector('#quizTimer');
       const fill = document.querySelector('#quizBarFill');
       if (timer) timer.textContent = g.phase === 'question' ? `${Math.ceil(left)}s` : '…';
-      if (fill) fill.style.width = `${Math.min(100, left / (g.phase === 'question' ? 15 : 4.5) * 100)}%`;
+      if (fill) fill.style.width = `${Math.min(100, left / (g.phase === 'question' ? (g.timeLimit || 15) : 4.5) * 100)}%`;
     };
     tick();
     gameTimerInterval = setInterval(tick, 120);
@@ -208,6 +243,67 @@ function renderGameStage() {
   els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
     button.addEventListener('click', () => {
       if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else send({ type: 'tv:end-game' });
+    });
+  });
+}
+
+function renderDevaneio(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const avatarOf = (id) => {
+    const p = state.players.find((pl) => pl.id === id);
+    return window.MONSTER_AVATARS[p?.avatar] || window.MONSTER_AVATARS['monstro-azul'];
+  };
+  const scoreboard = g.scores.map((row, i) => `
+    <div class="quiz-score-row ${i === 0 && row.score > 0 ? 'leader' : ''}">
+      <span>${i + 1}º</span><img src="${avatarOf(row.playerId)}" alt="">
+      <strong>${escapeHtml(nameOf(row.playerId))}</strong>
+      ${g.phase === 'reveal' && g.lastPoints[row.playerId] ? `<em>+${g.lastPoints[row.playerId]}</em>` : ''}
+      <b>${row.score}</b>
+    </div>`).join('');
+  let body = '';
+  if (g.phase === 'finished') {
+    body = `<h2 class="quiz-final">🌙 ${escapeHtml(nameOf(g.scores[0]?.playerId))} sonhou melhor!</h2>
+      <div class="quiz-scores final">${scoreboard}</div>
+      <div class="quiz-actions">
+        <button class="primary-button" data-game-action="again" type="button">Sonhar de novo</button>
+        <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button>
+      </div>`;
+  } else if (g.phase === 'clue') {
+    body = `<div class="devaneio-center">
+      <img class="devaneio-avatar" src="${avatarOf(g.storytellerId)}" alt="">
+      <h2>${escapeHtml(nameOf(g.storytellerId))} está sonhando…</h2>
+      <p>Escolhendo uma carta e uma dica no celular</p></div>
+      <div class="quiz-scores">${scoreboard}</div>`;
+  } else if (g.phase === 'decoy') {
+    body = `<p class="devaneio-clue">“${escapeHtml(g.clue)}”</p>
+      <div class="devaneio-center"><h2>Quem mais sonha com isso?</h2>
+      <p>${g.playedCount} de ${g.playerCount} cartas na mesa — escolham uma carta que combine com a dica</p></div>
+      <div class="quiz-scores">${scoreboard}</div>`;
+  } else {
+    body = `<p class="devaneio-clue">“${escapeHtml(g.clue)}”</p>
+      <h2 class="devaneio-title">${g.phase === 'vote' ? 'Qual é a carta de ' + escapeHtml(nameOf(g.storytellerId)) + '?' : 'Era essa!'}</h2>
+      <div class="devaneio-table">
+        ${g.table.map((card) => `
+          <figure class="devaneio-card ${g.phase === 'reveal' ? (card === g.correctCard ? 'correct' : 'dim') : ''}">
+            <img src="${window.DEVANEIO_CARDS[card]}" alt="">
+            ${g.phase === 'reveal' ? `<figcaption>${escapeHtml(nameOf(g.owners[card]))}${card === g.correctCard ? ' · a carta do sonho ✓' : ''}</figcaption>` : ''}
+          </figure>`).join('')}
+      </div>
+      ${g.phase === 'vote' ? `<p class="devaneio-hint">${g.voteCount} de ${g.playerCount - 1} votos — votem no celular</p>` : ''}
+      <div class="quiz-scores">${scoreboard}</div>
+      ${g.phase === 'reveal' ? `<div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">${g.round >= g.totalRounds ? 'Ver o resultado' : 'Próximo sonho'}</button></div>` : ''}`;
+  }
+  els.gameStage.innerHTML = `
+    <div class="quiz-wrap">
+      <p class="quiz-eyebrow">Devaneio · rodada ${g.round} de ${g.totalRounds}</p>
+      ${body}
+      <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
+    </div>`;
+  els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else if (button.dataset.gameAction === 'next') send({ type: 'tv:devaneio-next' });
       else send({ type: 'tv:end-game' });
     });
   });
@@ -376,9 +472,6 @@ function connect() {
 
 els.playButton.addEventListener('click', () => send({ type: 'tv:start-game' }));
 document.querySelector('#exitRaceButton').addEventListener('click', () => send({ type: 'tv:set-mode', mode: 'lobby' }));
-els.modeButton.addEventListener('click', () => {
-  if (!state) return;
-  send({ type: 'tv:set-mode', mode: state.mode === 'input-test' ? 'lobby' : 'input-test' });
 });
 
 // Medidor de FPS real da TV.

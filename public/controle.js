@@ -135,9 +135,85 @@ function showPanel(name) {
 }
 let quizChoice = null;
 let quizQuestionIndex = -1;
+let devaneioChoice = null;
+let devaneioRoundSeen = -1;
+function renderDevaneioPanel(g) {
+  if (g.round !== devaneioRoundSeen) { devaneioRoundSeen = g.round; devaneioChoice = null; }
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const myScore = g.scores.find((row) => row.playerId === playerId)?.score || 0;
+  const isStoryteller = playerId === g.storytellerId;
+  const head = `<h2 class="game-title">🌙 Devaneio</h2>
+    <p class="hint center">Rodada ${g.round} de ${g.totalRounds} · seus pontos: <strong>${myScore}</strong></p>`;
+  if (g.phase === 'finished') {
+    const place = g.scores.findIndex((row) => row.playerId === playerId) + 1;
+    els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">${place === 1 ? '🏆 Você sonhou melhor!' : `Você ficou em ${place}º`}</p>
+      <p class="hint center">Olhe para a TV para ver o resultado.</p>`;
+    return;
+  }
+  if (g.phase === 'clue') {
+    if (!isStoryteller) {
+      els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">💭 ${nameOf(g.storytellerId)} está sonhando…</p>
+        <p class="hint center">Aguarde a dica aparecer na TV.</p>`;
+      return;
+    }
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">Sua vez de sonhar! Escolha uma carta e uma dica vaga.</p>
+      <div class="dream-hand">${g.hand.map((card) => `
+        <button type="button" data-dream-card="${card}" class="${devaneioChoice === card ? 'selected' : ''}">
+          <img src="${window.DEVANEIO_CARDS[card]}" alt=""></button>`).join('')}</div>
+      <input id="clueInput" class="clue-input" maxlength="60" placeholder="Sua dica… ex.: domingo de manhã">
+      <button id="clueSend" class="primary-button big" type="button">Enviar dica</button>`;
+    els.gameContent.querySelectorAll('[data-dream-card]').forEach((b) =>
+      b.addEventListener('click', () => { devaneioChoice = Number(b.dataset.dreamCard); navigator.vibrate?.(20); renderDevaneioPanel(g); }));
+    document.querySelector('#clueSend').addEventListener('click', () => {
+      if (devaneioChoice === null) { alert('Escolha uma carta primeiro.'); return; }
+      const clue = document.querySelector('#clueInput').value.trim();
+      if (!clue) { alert('Escreva uma dica.'); return; }
+      send({ type: 'player:devaneio-clue', card: devaneioChoice, clue });
+    });
+    return;
+  }
+  if (g.phase === 'decoy') {
+    if (isStoryteller || g.myCard !== null) {
+      els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">“${g.clue}”</p>
+        <p class="hint center">${g.playedCount} de ${g.playerCount} cartas na mesa. Aguardando a turma…</p>`;
+      return;
+    }
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">“${g.clue}”</p>
+      <p class="hint center">Escolha uma carta sua que combine com a dica:</p>
+      <div class="dream-hand">${g.hand.map((card) => `
+        <button type="button" data-dream-play="${card}"><img src="${window.DEVANEIO_CARDS[card]}" alt=""></button>`).join('')}</div>`;
+    els.gameContent.querySelectorAll('[data-dream-play]').forEach((b) =>
+      b.addEventListener('click', () => { navigator.vibrate?.(30); send({ type: 'player:devaneio-play', card: Number(b.dataset.dreamPlay) }); }));
+    return;
+  }
+  if (g.phase === 'vote') {
+    if (isStoryteller || g.myVote !== null) {
+      els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">“${g.clue}”</p>
+        <p class="hint center">${g.voteCount} de ${g.playerCount - 1} votos. Olhe para a TV!</p>`;
+      return;
+    }
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">Qual é a carta de ${nameOf(g.storytellerId)}?</p>
+      <div class="dream-hand">${g.table.map((card) => `
+        <button type="button" data-dream-vote="${card}" ${card === g.myCard ? 'disabled' : ''}>
+          <img src="${window.DEVANEIO_CARDS[card]}" alt=""></button>`).join('')}</div>
+      <p class="hint center">Sua carta está apagada — não vale votar nela.</p>`;
+    els.gameContent.querySelectorAll('[data-dream-vote]').forEach((b) =>
+      b.addEventListener('click', () => { navigator.vibrate?.(30); send({ type: 'player:devaneio-vote', card: Number(b.dataset.dreamVote) }); }));
+    return;
+  }
+  const myPoints = g.lastPoints[playerId] || 0;
+  els.gameContent.innerHTML = `${head}
+    <p class="quiz-phone-status">${myPoints > 0 ? `✨ +${myPoints} pontos!` : 'Nada dessa vez…'}</p>
+    <p class="hint center">Olhe para a TV para ver de quem era cada carta.</p>`;
+}
 function renderGamePanel() {
   const g = state?.game;
-  if (!g || g.id !== 'quiz') { els.gameContent.innerHTML = ''; return; }
+  if (!g) { els.gameContent.innerHTML = ''; return; }
+  if (g.id === 'devaneio') { renderDevaneioPanel(g); return; }
+  if (g.id !== 'quiz') { els.gameContent.innerHTML = ''; return; }
   if (g.index !== quizQuestionIndex) { quizQuestionIndex = g.index; quizChoice = null; }
   const symbols = ['▲', '●', '■', '◆'];
   const colors = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];

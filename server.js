@@ -17,70 +17,71 @@ const GAMES = [
   { id: 'cartas', name: 'Cartas Coloridas' },
   { id: 'ludo', name: 'Ludo' },
   { id: 'velha', name: 'Jogo da Velha' },
+  { id: 'devaneio', name: 'Devaneio' },
   { id: 'kart', name: 'Kart do Sofá' },
   { id: 'arena', name: 'Arena Explosiva' },
   { id: 'golfe', name: 'Mini Golfe' },
   { id: 'boliche', name: 'Boliche do Sofá' },
 ];
-const SIMPLE_GAMES = ['quiz', 'stop', 'desenha', 'impostor', 'cartas', 'ludo', 'velha'];
+const SIMPLE_GAMES = ['quiz', 'stop', 'desenha', 'impostor', 'cartas', 'ludo', 'velha', 'devaneio'];
 const QUIZ_BANK = [
-  ['Geografia','Qual é a capital da Austrália?','Camberra',['Sydney','Melbourne','Perth']],
-  ['Geografia','Qual rio passa pela cidade de Paris?','Sena',['Tamisa','Danúbio','Reno']],
-  ['Geografia','Qual é o maior deserto quente do mundo?','Saara',['Gobi','Atacama','Kalahari']],
-  ['Geografia','Em qual país fica a Torre de Pisa?','Itália',['França','Espanha','Grécia']],
-  ['Geografia','Qual é a capital do Canadá?','Ottawa',['Toronto','Vancouver','Montreal']],
-  ['Ciência','Qual planeta é conhecido como planeta vermelho?','Marte',['Vênus','Júpiter','Mercúrio']],
-  ['Ciência','Qual é o símbolo químico do ouro?','Au',['Ag','Fe','Pb']],
-  ['Ciência','Quantos ossos tem um adulto, aproximadamente?','206',['106','306','406']],
-  ['Ciência','Qual gás as plantas absorvem do ar?','Dióxido de carbono',['Oxigênio','Nitrogênio','Hélio']],
-  ['Ciência','Qual é a velocidade da luz no vácuo?','300 mil km/s',['150 mil km/s','30 mil km/s','3 mil km/s']],
-  ['Animais','Qual é o maior mamífero do mundo?','Baleia-azul',['Elefante africano','Girafa','Hipopótamo']],
-  ['Animais','Quantos corações tem um polvo?','Três',['Um','Dois','Quatro']],
-  ['Animais','Qual ave não voa, mas nada muito bem?','Pinguim',['Coruja','Andorinha','Beija-flor']],
-  ['Animais','Como se chama o filhote do cavalo?','Potro',['Bezerro','Cordeiro','Cabrito']],
-  ['Animais','Qual animal tem a mordida mais forte entre os grandes felinos?','Onça-pintada',['Leão','Tigre','Leopardo']],
-  ['Brasil','Qual é a maior cidade do Brasil?','São Paulo',['Rio de Janeiro','Brasília','Salvador']],
-  ['Brasil','Em que ano o Brasil foi descoberto pelos portugueses?','1500',['1492','1550','1600']],
-  ['Brasil','Qual é o rio mais longo do Brasil?','Amazonas',['São Francisco','Paraná','Tocantins']],
-  ['Brasil','Qual estado brasileiro tem a maior área?','Amazonas',['Pará','Mato Grosso','Minas Gerais']],
-  ['Brasil','Qual é a capital do estado do Paraná?','Curitiba',['Londrina','Maringá','Ponta Grossa']],
-  ['Cinema','Quem dirigiu o filme Titanic?','James Cameron',['Steven Spielberg','Christopher Nolan','Ridley Scott']],
-  ['Cinema','Qual personagem diz: “Que a Força esteja com você”?','Obi-Wan Kenobi',['Darth Vader','Han Solo','Yoda']],
-  ['Cinema','Qual filme tem um leão chamado Simba?','O Rei Leão',['Madagascar','Zootopia','Vida de Inseto']],
-  ['Cinema','Quem interpretou o Coringa em O Cavaleiro das Trevas?','Heath Ledger',['Joaquin Phoenix','Jack Nicholson','Jared Leto']],
-  ['Esporte','Quantos jogadores de cada time entram em campo no futebol?','11',['9','10','12']],
-  ['Esporte','Em qual país nasceu o judô?','Japão',['China','Coreia do Sul','Tailândia']],
-  ['Esporte','Quantas argolas tem o símbolo olímpico?','5',['4','6','7']],
-  ['Esporte','Qual país sediou a Copa do Mundo de 2014?','Brasil',['Alemanha','África do Sul','Rússia']],
-  ['Música','Quantas cordas tem um violão comum?','6',['4','5','7']],
-  ['Música','Qual instrumento tem 88 teclas?','Piano',['Órgão','Acordeão','Harpa']],
-  ['Música','Quem compôs a Nona Sinfonia?','Beethoven',['Mozart','Bach','Chopin']],
-  ['Comida','De qual país é o sushi?','Japão',['China','Coreia do Sul','Tailândia']],
-  ['Comida','Qual ingrediente faz o pão crescer?','Fermento',['Sal','Açúcar','Vinagre']],
-  ['Comida','Qual fruta é conhecida como “rei das frutas” no Brasil?','Manga',['Abacaxi','Banana','Mamão']],
-  ['História','Quem pintou a Mona Lisa?','Leonardo da Vinci',['Michelangelo','Rafael','Rembrandt']],
-  ['História','Em que ano o homem pisou na Lua pela primeira vez?','1969',['1959','1979','1989']],
-  ['História','Qual civilização construiu as pirâmides de Gizé?','Egípcios',['Romanos','Astecas','Gregos']],
-  ['Tecnologia','O que significa a sigla WWW?','World Wide Web',['Web World Wide','World Web Window','Wide World Web']],
-  ['Tecnologia','Quantos bits tem um byte?','8',['4','16','32']],
-  ['Tecnologia','Quem fundou a Microsoft junto com Paul Allen?','Bill Gates',['Steve Jobs','Elon Musk','Jeff Bezos']],
-  ['Corpo humano','Qual é o maior órgão do corpo humano?','Pele',['Fígado','Coração','Pulmão']],
-  ['Corpo humano','Qual parte do olho controla a entrada de luz?','Íris',['Retina','Córnea','Cristalino']],
-  ['Natureza','Qual é a árvore símbolo do Brasil?','Pau-brasil',['Ipê','Jacarandá','Castanheira']],
-  ['Natureza','Qual fenômeno forma o arco-íris?','Refração da luz',['Eclipse','Aurora','Miragem']],
-  ['Espaço','Qual é o maior planeta do Sistema Solar?','Júpiter',['Saturno','Netuno','Terra']],
-  ['Espaço','Qual estrela é a mais próxima da Terra?','Sol',['Sirius','Próxima Centauri','Vega']],
-  ['Literatura','Quem escreveu Dom Casmurro?','Machado de Assis',['José de Alencar','Clarice Lispector','Guimarães Rosa']],
-  ['Literatura','Qual personagem viveu aventuras com Sancho Pança?','Dom Quixote',['Dom Juan','Fausto','Ulisses']],
-  ['Matemática','Quanto é 15% de 200?','30',['15','25','45']],
-  ['Matemática','Qual é a raiz quadrada de 144?','12',['14','16','24']],
-  ['Curiosidades','Qual é o metal líquido em temperatura ambiente?','Mercúrio',['Chumbo','Estanho','Zinco']],
-  ['Curiosidades','Quantas faces tem um dado comum?','6',['8','10','12']],
-  ['Curiosidades','Qual é a língua mais falada do mundo como língua materna?','Mandarim',['Inglês','Espanhol','Hindi']],
-  ['Curiosidades','Qual país tem o maior número de fusos horários?','França',['Rússia','Estados Unidos','China']],
-  ['Games','Qual personagem é um encanador de chapéu vermelho?','Mario',['Sonic','Link','Kirby']],
-  ['Games','Em qual jogo você constrói com blocos e enfrenta creepers?','Minecraft',['Roblox','Terraria','Fortnite']],
-  ['Games','Qual é o nome do ouriço azul da Sega?','Sonic',['Tails','Knuckles','Shadow']],
+  ['Geografia','Qual é a capital da Austrália?','Camberra',['Sydney','Melbourne','Perth'],'dificil'],
+  ['Geografia','Qual rio passa pela cidade de Paris?','Sena',['Tamisa','Danúbio','Reno'],'medio'],
+  ['Geografia','Qual é o maior deserto quente do mundo?','Saara',['Gobi','Atacama','Kalahari'],'dificil'],
+  ['Geografia','Em qual país fica a Torre de Pisa?','Itália',['França','Espanha','Grécia'],'facil'],
+  ['Geografia','Qual é a capital do Canadá?','Ottawa',['Toronto','Vancouver','Montreal'],'dificil'],
+  ['Ciência','Qual planeta é conhecido como planeta vermelho?','Marte',['Vênus','Júpiter','Mercúrio'],'facil'],
+  ['Ciência','Qual é o símbolo químico do ouro?','Au',['Ag','Fe','Pb'],'dificil'],
+  ['Ciência','Quantos ossos tem um adulto, aproximadamente?','206',['106','306','406'],'medio'],
+  ['Ciência','Qual gás as plantas absorvem do ar?','Dióxido de carbono',['Oxigênio','Nitrogênio','Hélio'],'medio'],
+  ['Ciência','Qual é a velocidade da luz no vácuo?','300 mil km/s',['150 mil km/s','30 mil km/s','3 mil km/s'],'dificil'],
+  ['Animais','Qual é o maior mamífero do mundo?','Baleia-azul',['Elefante africano','Girafa','Hipopótamo'],'facil'],
+  ['Animais','Quantos corações tem um polvo?','Três',['Um','Dois','Quatro'],'medio'],
+  ['Animais','Qual ave não voa, mas nada muito bem?','Pinguim',['Coruja','Andorinha','Beija-flor'],'facil'],
+  ['Animais','Como se chama o filhote do cavalo?','Potro',['Bezerro','Cordeiro','Cabrito'],'facil'],
+  ['Animais','Qual animal tem a mordida mais forte entre os grandes felinos?','Onça-pintada',['Leão','Tigre','Leopardo'],'dificil'],
+  ['Brasil','Qual é a maior cidade do Brasil?','São Paulo',['Rio de Janeiro','Brasília','Salvador'],'facil'],
+  ['Brasil','Em que ano o Brasil foi descoberto pelos portugueses?','1500',['1492','1550','1600'],'medio'],
+  ['Brasil','Qual é o rio mais longo do Brasil?','Amazonas',['São Francisco','Paraná','Tocantins'],'medio'],
+  ['Brasil','Qual estado brasileiro tem a maior área?','Amazonas',['Pará','Mato Grosso','Minas Gerais'],'dificil'],
+  ['Brasil','Qual é a capital do estado do Paraná?','Curitiba',['Londrina','Maringá','Ponta Grossa'],'facil'],
+  ['Cinema','Quem dirigiu o filme Titanic?','James Cameron',['Steven Spielberg','Christopher Nolan','Ridley Scott'],'facil'],
+  ['Cinema','Qual personagem diz: “Que a Força esteja com você”?','Obi-Wan Kenobi',['Darth Vader','Han Solo','Yoda'],'facil'],
+  ['Cinema','Qual filme tem um leão chamado Simba?','O Rei Leão',['Madagascar','Zootopia','Vida de Inseto'],'facil'],
+  ['Cinema','Quem interpretou o Coringa em O Cavaleiro das Trevas?','Heath Ledger',['Joaquin Phoenix','Jack Nicholson','Jared Leto'],'dificil'],
+  ['Esporte','Quantos jogadores de cada time entram em campo no futebol?','11',['9','10','12'],'facil'],
+  ['Esporte','Em qual país nasceu o judô?','Japão',['China','Coreia do Sul','Tailândia'],'facil'],
+  ['Esporte','Quantas argolas tem o símbolo olímpico?','5',['4','6','7'],'medio'],
+  ['Esporte','Qual país sediou a Copa do Mundo de 2014?','Brasil',['Alemanha','África do Sul','Rússia'],'facil'],
+  ['Música','Quantas cordas tem um violão comum?','6',['4','5','7'],'medio'],
+  ['Música','Qual instrumento tem 88 teclas?','Piano',['Órgão','Acordeão','Harpa'],'medio'],
+  ['Música','Quem compôs a Nona Sinfonia?','Beethoven',['Mozart','Bach','Chopin'],'dificil'],
+  ['Comida','De qual país é o sushi?','Japão',['China','Coreia do Sul','Tailândia'],'medio'],
+  ['Comida','Qual ingrediente faz o pão crescer?','Fermento',['Sal','Açúcar','Vinagre'],'facil'],
+  ['Comida','Qual fruta é conhecida como “rei das frutas” no Brasil?','Manga',['Abacaxi','Banana','Mamão'],'dificil'],
+  ['História','Quem pintou a Mona Lisa?','Leonardo da Vinci',['Michelangelo','Rafael','Rembrandt'],'medio'],
+  ['História','Em que ano o homem pisou na Lua pela primeira vez?','1969',['1959','1979','1989'],'medio'],
+  ['História','Qual civilização construiu as pirâmides de Gizé?','Egípcios',['Romanos','Astecas','Gregos'],'facil'],
+  ['Tecnologia','O que significa a sigla WWW?','World Wide Web',['Web World Wide','World Web Window','Wide World Web'],'medio'],
+  ['Tecnologia','Quantos bits tem um byte?','8',['4','16','32'],'medio'],
+  ['Tecnologia','Quem fundou a Microsoft junto com Paul Allen?','Bill Gates',['Steve Jobs','Elon Musk','Jeff Bezos'],'facil'],
+  ['Corpo humano','Qual é o maior órgão do corpo humano?','Pele',['Fígado','Coração','Pulmão'],'dificil'],
+  ['Corpo humano','Qual parte do olho controla a entrada de luz?','Íris',['Retina','Córnea','Cristalino'],'dificil'],
+  ['Natureza','Qual é a árvore símbolo do Brasil?','Pau-brasil',['Ipê','Jacarandá','Castanheira'],'medio'],
+  ['Natureza','Qual fenômeno forma o arco-íris?','Refração da luz',['Eclipse','Aurora','Miragem'],'medio'],
+  ['Espaço','Qual é o maior planeta do Sistema Solar?','Júpiter',['Saturno','Netuno','Terra'],'medio'],
+  ['Espaço','Qual estrela é a mais próxima da Terra?','Sol',['Sirius','Próxima Centauri','Vega'],'medio'],
+  ['Literatura','Quem escreveu Dom Casmurro?','Machado de Assis',['José de Alencar','Clarice Lispector','Guimarães Rosa'],'dificil'],
+  ['Literatura','Qual personagem viveu aventuras com Sancho Pança?','Dom Quixote',['Dom Juan','Fausto','Ulisses'],'facil'],
+  ['Matemática','Quanto é 15% de 200?','30',['15','25','45'],'medio'],
+  ['Matemática','Qual é a raiz quadrada de 144?','12',['14','16','24'],'medio'],
+  ['Curiosidades','Qual é o metal líquido em temperatura ambiente?','Mercúrio',['Chumbo','Estanho','Zinco'],'dificil'],
+  ['Curiosidades','Quantas faces tem um dado comum?','6',['8','10','12'],'facil'],
+  ['Curiosidades','Qual é a língua mais falada do mundo como língua materna?','Mandarim',['Inglês','Espanhol','Hindi'],'medio'],
+  ['Curiosidades','Qual país tem o maior número de fusos horários?','França',['Rússia','Estados Unidos','China'],'dificil'],
+  ['Games','Qual personagem é um encanador de chapéu vermelho?','Mario',['Sonic','Link','Kirby'],'facil'],
+  ['Games','Em qual jogo você constrói com blocos e enfrenta creepers?','Minecraft',['Roblox','Terraria','Fortnite'],'medio'],
+  ['Games','Qual é o nome do ouriço azul da Sega?','Sonic',['Tails','Knuckles','Shadow'],'facil'],
 ];
 function shuffled(list) {
   const copy = [...list];
@@ -90,7 +91,7 @@ function shuffled(list) {
   }
   return copy;
 }
-function publicGame(room) {
+function publicGame(room, playerId = null) {
   const g = room.game;
   if (!g) return null;
   if (g.id === 'quiz') {
@@ -98,13 +99,90 @@ function publicGame(room) {
       id: 'quiz', phase: g.phase, index: g.index, total: g.questions.length,
       category: g.current?.[0] || '', question: g.current?.[1] || '',
       options: g.options, correctIndex: g.phase === 'reveal' || g.phase === 'finished' ? g.correctIndex : null,
-      endsAt: g.endsAt, answeredCount: g.answers.size,
+      endsAt: g.endsAt, answeredCount: g.answers.size, timeLimit: g.timeLimit,
       scores: [...g.scores.entries()].map(([playerId, score]) => ({ playerId, score }))
         .sort((a, b) => b.score - a.score),
       lastPoints: g.lastPoints,
     };
   }
+  if (g.id === 'devaneio') {
+    return {
+      id: 'devaneio', phase: g.phase, round: g.round, totalRounds: g.totalRounds,
+      storytellerId: g.storytellerId, clue: g.clue,
+      hand: playerId ? (g.hands.get(playerId) || []) : [],
+      myCard: playerId ? (g.played.get(playerId) ?? null) : null,
+      myVote: playerId ? (g.votes.get(playerId) ?? null) : null,
+      table: g.phase === 'vote' || g.phase === 'reveal' ? g.table : [],
+      playedCount: g.played.size, voteCount: g.votes.size,
+      playerCount: g.playerIds.length,
+      correctCard: g.phase === 'reveal' ? g.played.get(g.storytellerId) : null,
+      owners: g.phase === 'reveal' ? Object.fromEntries([...g.played.entries()].map(([pid, card]) => [card, pid])) : {},
+      votes: g.phase === 'reveal' ? Object.fromEntries(g.votes) : {},
+      scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score }))
+        .sort((a, b) => b.score - a.score),
+      lastPoints: g.lastPoints,
+    };
+  }
   return { id: g.id, phase: g.phase };
+}
+function devaneioDraw(room) {
+  const g = room.game;
+  for (const pid of g.playerIds) {
+    const hand = g.hands.get(pid);
+    while (hand.length < 6 && g.deck.length) hand.push(g.deck.pop());
+  }
+}
+function devaneioRound(room) {
+  const g = room.game;
+  g.storytellerId = g.playerIds[(g.round - 1) % g.playerIds.length];
+  g.clue = '';
+  g.played = new Map();
+  g.votes = new Map();
+  g.table = [];
+  g.lastPoints = {};
+  g.phase = 'clue';
+  devaneioDraw(room);
+  broadcast(room);
+}
+function startDevaneio(room) {
+  const players = [...room.players.values()].filter((p) => p.connected);
+  if (players.length < 3) return false;
+  clearTimeout(room.game?.timer);
+  const deck = shuffled(Array.from({ length: 24 }, (_, i) => i));
+  room.game = {
+    id: 'devaneio', phase: 'clue', round: 1,
+    totalRounds: Math.min(6, players.length),
+    playerIds: players.map((p) => p.id),
+    hands: new Map(players.map((p) => [p.id, deck.splice(0, 6)])),
+    deck, scores: new Map(players.map((p) => [p.id, 0])),
+    storytellerId: null, clue: '', played: new Map(), votes: new Map(),
+    table: [], lastPoints: {}, timer: null,
+  };
+  room.mode = 'game';
+  devaneioRound(room);
+  return true;
+}
+function devaneioReveal(room) {
+  const g = room.game;
+  const correct = g.played.get(g.storytellerId);
+  const voters = g.playerIds.filter((pid) => pid !== g.storytellerId);
+  const hits = voters.filter((pid) => g.votes.get(pid) === correct).length;
+  const add = (pid, pts) => {
+    g.scores.set(pid, (g.scores.get(pid) || 0) + pts);
+    g.lastPoints[pid] = (g.lastPoints[pid] || 0) + pts;
+  };
+  if (hits === 0 || hits === voters.length) {
+    voters.forEach((pid) => add(pid, 2));
+  } else {
+    add(g.storytellerId, 3);
+    voters.filter((pid) => g.votes.get(pid) === correct).forEach((pid) => add(pid, 3));
+  }
+  for (const [pid, card] of g.votes) {
+    const owner = [...g.played.entries()].find(([, c]) => c === card)?.[0];
+    if (owner && owner !== pid && owner !== g.storytellerId) add(owner, 1);
+  }
+  g.phase = 'reveal';
+  broadcast(room);
 }
 function quizNext(room) {
   const g = room.game;
@@ -121,10 +199,10 @@ function quizNext(room) {
   g.lastPoints = {};
   g.phase = 'question';
   g.startedAt = Date.now();
-  g.endsAt = Date.now() + 15000;
+  g.endsAt = Date.now() + g.timeLimit * 1000;
   broadcast(room);
   clearTimeout(g.timer);
-  g.timer = setTimeout(() => quizReveal(room), 15000);
+  g.timer = setTimeout(() => quizReveal(room), g.timeLimit * 1000);
 }
 function quizReveal(room) {
   const g = room.game;
@@ -135,13 +213,20 @@ function quizReveal(room) {
   broadcast(room);
   g.timer = setTimeout(() => quizNext(room), 4500);
 }
+const QUIZ_CATEGORIES = [...new Set(QUIZ_BANK.map((q) => q[0]))];
 function startQuiz(room) {
   const players = [...room.players.values()].filter((p) => p.connected);
   if (!players.length) return false;
   clearTimeout(room.game?.timer);
+  const cfg = room.quizConfig || { time: 15, count: 10, difficulty: 'misturado', categories: [] };
+  let pool = QUIZ_BANK.filter((q) =>
+    (!cfg.categories.length || cfg.categories.includes(q[0]))
+    && (cfg.difficulty === 'misturado' || q[4] === cfg.difficulty));
+  if (pool.length < cfg.count) pool = QUIZ_BANK.filter((q) => !cfg.categories.length || cfg.categories.includes(q[0]));
+  if (pool.length < cfg.count) pool = QUIZ_BANK;
   room.game = {
-    id: 'quiz', phase: 'question', index: -1,
-    questions: shuffled(QUIZ_BANK).slice(0, 10),
+    id: 'quiz', phase: 'question', index: -1, timeLimit: cfg.time,
+    questions: shuffled(pool).slice(0, cfg.count),
     scores: new Map(players.map((p) => [p.id, 0])),
     answers: new Map(), lastPoints: {}, options: [], correctIndex: null, current: null, timer: null, endsAt: null,
   };
@@ -246,7 +331,7 @@ function publicPlayer(player) {
   };
 }
 
-function roomState(room) {
+function roomState(room, playerId = null) {
   const players = [...room.players.values()].map(publicPlayer);
   const votes = Object.fromEntries(GAMES.map((g) => [g.id, 0]));
   for (const player of room.players.values()) {
@@ -258,7 +343,9 @@ function roomState(room) {
     selectedGame: room.selectedGame,
     games: GAMES,
     simpleGames: SIMPLE_GAMES,
-    game: publicGame(room),
+    game: publicGame(room, playerId),
+    quizConfig: room.quizConfig,
+    quizCategories: QUIZ_CATEGORIES,
     players,
     votes,
     readyCount: players.filter((p) => p.ready && p.connected).length,
@@ -271,9 +358,10 @@ function wsSend(ws, message) {
 }
 
 function broadcast(room) {
-  const message = { type: 'room:state', state: roomState(room) };
-  wsSend(room.hostSocket, message);
-  for (const player of room.players.values()) wsSend(player.socket, message);
+  wsSend(room.hostSocket, { type: 'room:state', state: roomState(room) });
+  for (const player of room.players.values()) {
+    wsSend(player.socket, { type: 'room:state', state: roomState(room, player.id) });
+  }
 }
 
 function createRoom(hostSocket) {
@@ -286,6 +374,7 @@ function createRoom(hostSocket) {
     mode: 'lobby',
     selectedGame: 'quiz',
     game: null,
+    quizConfig: { time: 15, count: 10, difficulty: 'misturado', categories: [] },
     createdAt: Date.now(),
     emptySince: null,
   };
@@ -405,9 +494,27 @@ wss.on('connection', (ws) => {
         if (message.mode === 'lobby') { clearTimeout(room.game?.timer); room.game = null; }
         broadcast(room);
       }
+      if (message.type === 'tv:quiz-config') {
+        const cfg = room.quizConfig;
+        if ([10, 15, 20, 30].includes(message.time)) cfg.time = message.time;
+        if ([5, 10, 15].includes(message.count)) cfg.count = message.count;
+        if (['misturado', 'facil', 'medio', 'dificil'].includes(message.difficulty)) cfg.difficulty = message.difficulty;
+        if (Array.isArray(message.categories)) {
+          cfg.categories = message.categories.filter((c) => QUIZ_CATEGORIES.includes(c)).slice(0, 20);
+        }
+        broadcast(room);
+      }
       if (message.type === 'tv:start-game') {
         if (room.selectedGame === 'quiz') startQuiz(room);
+        else if (room.selectedGame === 'devaneio') startDevaneio(room);
         else if (room.selectedGame === 'kart') { room.mode = 'kart-race'; broadcast(room); }
+      }
+      if (message.type === 'tv:devaneio-next') {
+        const g = room.game;
+        if (g?.id === 'devaneio' && g.phase === 'reveal') {
+          if (g.round >= g.totalRounds) { g.phase = 'finished'; broadcast(room); }
+          else { g.round += 1; devaneioRound(room); }
+        }
       }
       if (message.type === 'tv:end-game') {
         clearTimeout(room.game?.timer);
@@ -430,7 +537,7 @@ wss.on('connection', (ws) => {
         if (!g.scores.has(player.id)) g.scores.set(player.id, 0);
         if (choice === g.correctIndex) {
           const elapsed = Date.now() - g.startedAt;
-          const points = 500 + Math.max(0, Math.round(500 * (1 - elapsed / 15000)));
+          const points = 500 + Math.max(0, Math.round(500 * (1 - elapsed / (g.timeLimit * 1000))));
           g.scores.set(player.id, g.scores.get(player.id) + points);
           g.lastPoints[player.id] = points;
         } else {
@@ -439,6 +546,45 @@ wss.on('connection', (ws) => {
         broadcast(room);
         const connected = [...room.players.values()].filter((p) => p.connected).length;
         if (g.answers.size >= connected) setTimeout(() => quizReveal(room), 600);
+      }
+    }
+
+    if (message.type === 'player:devaneio-clue') {
+      const g = room.game;
+      const card = Number(message.card);
+      if (g?.id === 'devaneio' && g.phase === 'clue' && player.id === g.storytellerId
+        && g.hands.get(player.id)?.includes(card)) {
+        g.hands.set(player.id, g.hands.get(player.id).filter((c) => c !== card));
+        g.played.set(player.id, card);
+        g.clue = String(message.clue || '').replace(/[<>]/g, '').trim().slice(0, 60) || '…';
+        g.phase = 'decoy';
+        broadcast(room);
+      }
+    }
+    if (message.type === 'player:devaneio-play') {
+      const g = room.game;
+      const card = Number(message.card);
+      if (g?.id === 'devaneio' && g.phase === 'decoy' && player.id !== g.storytellerId
+        && g.playerIds.includes(player.id) && !g.played.has(player.id)
+        && g.hands.get(player.id)?.includes(card)) {
+        g.hands.set(player.id, g.hands.get(player.id).filter((c) => c !== card));
+        g.played.set(player.id, card);
+        if (g.played.size >= g.playerIds.length) {
+          g.table = shuffled([...g.played.values()]);
+          g.phase = 'vote';
+        }
+        broadcast(room);
+      }
+    }
+    if (message.type === 'player:devaneio-vote') {
+      const g = room.game;
+      const card = Number(message.card);
+      if (g?.id === 'devaneio' && g.phase === 'vote' && player.id !== g.storytellerId
+        && g.playerIds.includes(player.id) && !g.votes.has(player.id)
+        && g.table.includes(card) && g.played.get(player.id) !== card) {
+        g.votes.set(player.id, card);
+        if (g.votes.size >= g.playerIds.length - 1) devaneioReveal(room);
+        else broadcast(room);
       }
     }
 

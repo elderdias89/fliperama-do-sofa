@@ -541,3 +541,26 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .quiz-buttons button.selected{outline:5px solid #fff;transform:scale(1.04)}
 .quiz-buttons button.correct{outline:5px solid #4ade80}
 .quiz-buttons button:disabled{opacity:.85}
+.quiz-config{text-align:left;margin:10px 0}
+.cfg-label{margin:10px 0 5px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#c4b5fd}
+.cfg-row{display:flex;gap:6px;flex-wrap:wrap}
+.cfg-chip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#e2e8f0;border-radius:99px;padding:6px 12px;font-weight:700;cursor:pointer;font-size:13px}
+.cfg-chip.active{background:#3b82f6;border-color:#93c5fd;color:#fff}
+.devaneio-clue{font-size:clamp(28px,4vw,46px);font-weight:900;color:#fbbf24;margin:6px 0}
+.devaneio-title{font-size:clamp(24px,3vw,36px);margin:4px 0 18px}
+.devaneio-center{text-align:center;padding:30px 0}
+.devaneio-center h2{font-size:clamp(28px,4vw,44px)}
+.devaneio-avatar{width:150px;height:150px;object-fit:contain}
+.devaneio-table{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.devaneio-card{margin:0;width:min(210px,26vw)}
+.devaneio-card img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.devaneio-card figcaption{margin-top:8px;font-weight:800}
+.devaneio-card.correct img{outline:5px solid #4ade80;transform:scale(1.04)}
+.devaneio-card.dim{opacity:.45}
+.devaneio-hint{color:#cbd5e1;font-weight:700}
+.dream-hand{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.dream-hand button{border:0;padding:0;background:none;cursor:pointer;border-radius:14px;overflow:hidden}
+.dream-hand img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
+.dream-hand button.selected{outline:5px solid #fbbf24}
+.dream-hand button:disabled{opacity:.55}
+.clue-input{width:100%;box-sizing:border-box;margin:12px 0;padding:14px;border-radius:12px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;font-size:18px}
