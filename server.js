@@ -463,6 +463,88 @@ function broadcast(room) {
   for (const player of room.players.values()) {
     wsSend(player.socket, { type: 'room:state', state: roomState(room, player.id) });
   }
+  scheduleBots(room);
+}
+
+const BOT_CLUES = ['domingo de manhã', 'quase lá', 'segredo guardado', 'viagem longa',
+  'casa da vovó', 'depois da chuva', 'sonho bom', 'longe daqui', 'festa surpresa', 'calma'];
+function scheduleBots(room) {
+  const g = room.game;
+  if (!g || room.botTimer) return;
+  const bots = [...room.players.values()].filter((p) => p.bot && p.connected);
+  if (!bots.length) return;
+  const acts = [];
+  if (g.id === 'devaneio') {
+    for (const bot of bots) {
+      if (g.phase === 'clue' && bot.id === g.storytellerId) acts.push(() => {
+        const hand = g.hands.get(bot.id) || [];
+        if (!hand.length) return;
+        const card = hand[Math.floor(Math.random() * hand.length)];
+        g.hands.set(bot.id, hand.filter((c) => c !== card));
+        g.played.set(bot.id, card);
+        g.clue = BOT_CLUES[Math.floor(Math.random() * BOT_CLUES.length)];
+        g.phase = 'decoy';
+        broadcast(room);
+      });
+      if (g.phase === 'decoy' && bot.id !== g.storytellerId && !g.played.has(bot.id)) acts.push(() => {
+        const hand = g.hands.get(bot.id) || [];
+        if (!hand.length) return;
+        const card = hand[Math.floor(Math.random() * hand.length)];
+        g.hands.set(bot.id, hand.filter((c) => c !== card));
+        g.played.set(bot.id, card);
+        if (g.played.size >= g.playerIds.length) {
+          g.table = shuffled([...g.played.values()]);
+          g.phase = 'vote';
+        }
+        broadcast(room);
+      });
+      if (g.phase === 'vote' && bot.id !== g.storytellerId && !g.votes.has(bot.id)) acts.push(() => {
+        const options = g.table.filter((c) => c !== g.played.get(bot.id));
+        if (!options.length) return;
+        g.votes.set(bot.id, options[Math.floor(Math.random() * options.length)]);
+        if (g.votes.size >= g.playerIds.length - 1) devaneioReveal(room);
+        else broadcast(room);
+      });
+    }
+  }
+  if (g.id === 'quiz' && g.phase === 'question') {
+    for (const bot of bots) {
+      if (!g.answers.has(bot.id)) acts.push(() => {
+        if (g.phase !== 'question' || g.answers.has(bot.id)) return;
+        const choice = Math.random() < 0.55 ? g.correctIndex : Math.floor(Math.random() * 4);
+        g.answers.set(bot.id, choice);
+        if (!g.scores.has(bot.id)) g.scores.set(bot.id, 0);
+        if (choice === g.correctIndex) {
+          const elapsed = Date.now() - g.startedAt;
+          const points = 500 + Math.max(0, Math.round(500 * (1 - elapsed / (g.timeLimit * 1000))));
+          g.scores.set(bot.id, g.scores.get(bot.id) + points);
+          g.lastPoints[bot.id] = points;
+        }
+        const connected = [...room.players.values()].filter((p) => p.connected).length;
+        if (g.answers.size >= connected) {
+          clearTimeout(g.timer);
+          g.timer = setTimeout(() => quizReveal(room), 600);
+        }
+        broadcast(room);
+      });
+    }
+  }
+  if (g.id === 'stop' && g.phase === 'writing') {
+    for (const bot of bots) {
+      if (!g.answers.has(bot.id)) acts.push(() => {
+        if (g.phase !== 'writing' || g.answers.has(bot.id)) return;
+        const words = g.categories.map(() => `${g.letter}${['bola', 'casa', 'doce', 'festa', 'gato', 'lua', 'mar', 'nuvem'][Math.floor(Math.random() * 8)]}`);
+        g.answers.set(bot.id, words);
+        broadcast(room);
+        if (g.answers.size >= g.playerIds.length) stopReveal(room);
+      });
+    }
+  }
+  if (!acts.length) return;
+  room.botTimer = setTimeout(() => {
+    room.botTimer = null;
+    acts.forEach((act, i) => setTimeout(act, i * 900));
+  }, 1400);
 }
 
 function createRoom(hostSocket) {
@@ -587,6 +669,32 @@ wss.on('connection', (ws) => {
     if (ws.role === 'tv') {
       const room = rooms.get(ws.roomCode);
       if (!room) return;
+      if (message.type === 'tv:add-bots') {
+        const names = ['Robô Bibo', 'Robô Pipoca', 'Robô Soneca', 'Robô Maré', 'Robô Faísca'];
+        let added = 0;
+        for (const name of names) {
+          if (added >= 3 || room.players.size >= 12) break;
+          if ([...room.players.values()].some((p) => p.name === name)) continue;
+          const index = room.players.size;
+          const bot = {
+            id: crypto.randomUUID(), token: `bot-${crypto.randomUUID()}`, name,
+            color: COLORS[index % COLORS.length], symbol: SYMBOLS[index % SYMBOLS.length],
+            avatar: AVATARS[index % AVATARS.length], ready: true, vote: null,
+            testGame: 'kart', host: false, connected: true, latencyMs: null,
+            input: { steer: 0, brake: false, item: false, turbo: false, seq: 0 },
+            socket: null, disconnectedAt: null, bot: true,
+          };
+          room.players.set(bot.token, bot);
+          added += 1;
+        }
+        broadcast(room);
+      }
+      if (message.type === 'tv:remove-bots') {
+        for (const [token, player] of room.players) {
+          if (player.bot) room.players.delete(token);
+        }
+        broadcast(room);
+      }
       if (message.type === 'tv:select-game' && GAME_IDS.has(message.gameId)) {
         room.selectedGame = message.gameId;
         broadcast(room);

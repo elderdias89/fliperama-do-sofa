@@ -577,6 +577,10 @@ function connect() {
 }
 
 els.playButton.addEventListener('click', () => send({ type: 'tv:start-game' }));
+document.querySelector('#botsButton').addEventListener('click', () => {
+  const hasBots = state?.players?.some((p) => p.bot);
+  send({ type: hasBots ? 'tv:remove-bots' : 'tv:add-bots' });
+});
 document.querySelector('#exitRaceButton').addEventListener('click', () => send({ type: 'tv:set-mode', mode: 'lobby' }));
 
 // Medidor de FPS real da TV.
