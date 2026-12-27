@@ -564,3 +564,23 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .dream-hand button.selected{outline:5px solid #fbbf24}
 .dream-hand button:disabled{opacity:.55}
 .clue-input{width:100%;box-sizing:border-box;margin:12px 0;padding:14px;border-radius:12px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;font-size:18px}
+.stop-letter-big{font-size:clamp(110px,20vw,210px);font-weight:900;line-height:1;color:#fbbf24;text-shadow:0 18px 50px rgba(251,191,36,.35)}
+.stop-cats{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.stop-cats span{background:rgba(20,184,166,.2);border:1px solid #14b8a6;border-radius:99px;padding:10px 22px;font-size:22px;font-weight:800}
+.stop-table{margin:14px auto;border-collapse:separate;border-spacing:6px;font-size:19px}
+.stop-table th{color:#5eead4;padding:6px 12px}
+.stop-table td{background:rgba(255,255,255,.08);border-radius:10px;padding:10px 14px}
+.stop-table td.contested{background:rgba(239,68,68,.25)}
+.stop-table td em{font-style:normal}
+.stop-name{font-weight:800;text-align:left}
+.stop-name img{width:34px;height:34px;object-fit:contain;vertical-align:middle}
+.stop-field{margin:10px 0;text-align:left}
+.stop-field label{font-weight:800;color:#5eead4}
+.stop-field input{width:100%;box-sizing:border-box;margin-top:4px;padding:13px;border-radius:12px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;font-size:19px}
+.stop-field input.filled{border-color:#4ade80}
+.stop-big{width:100%;min-height:84px;font-size:34px;font-weight:900;border:0;border-radius:18px;background:#ef4444;color:#fff;cursor:pointer;position:sticky;bottom:10px}
+.contest-word{display:block;width:100%;text-align:left;margin:7px 0;padding:13px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:inherit;font-size:17px;cursor:pointer}
+.contest-word.mine{border-color:#ef4444;background:rgba(239,68,68,.2)}
+.cfg-row.center{justify-content:center}
+.cfg-chip.big{padding:12px 22px;font-size:19px}
+.quiz-setup-title{margin:30px 0 14px;font-size:32px}

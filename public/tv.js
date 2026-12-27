@@ -78,12 +78,11 @@ function renderState(nextState) {
   els.roomCode.textContent = state.code;
   els.connectedCount.textContent = state.connectedCount;
   els.readyCount.textContent = state.readyCount;
-  const playable = ['quiz', 'kart', 'devaneio'].includes(state.selectedGame);
+  const playable = ['quiz', 'kart', 'devaneio', 'stop'].includes(state.selectedGame);
   els.playButton.classList.toggle('hidden', !(playable && state.mode === 'lobby'));
   const selectedName = state.games.find((g) => g.id === state.selectedGame)?.name || '';
   els.playButton.textContent = `▶ Jogar ${selectedName}`;
   renderGameStage();
-  renderQuizConfig();
   const racing = state.mode === 'kart-race';
   els.kartRace.classList.toggle('hidden', !racing);
   if (racing && window.KartRace && !window.KartRace.isRunning()) {
@@ -146,38 +145,6 @@ function renderState(nextState) {
   }
 }
 
-function renderQuizConfig() {
-  const show = state.selectedGame === 'quiz' && state.mode === 'lobby';
-  els.quizConfig.classList.toggle('hidden', !show);
-  if (!show) { els.quizConfig.innerHTML = ''; return; }
-  const cfg = state.quizConfig || { time: 15, count: 10, difficulty: 'misturado', categories: [] };
-  const chip = (label, active, attrs) =>
-    `<button type="button" class="cfg-chip ${active ? 'active' : ''}" ${attrs}>${label}</button>`;
-  els.quizConfig.innerHTML = `
-    <p class="cfg-label">Tempo por pergunta</p>
-    <div class="cfg-row">${[10, 15, 20, 30].map((t) => chip(`${t}s`, cfg.time === t, `data-cfg-time="${t}"`)).join('')}</div>
-    <p class="cfg-label">Perguntas</p>
-    <div class="cfg-row">${[5, 10, 15].map((n) => chip(String(n), cfg.count === n, `data-cfg-count="${n}"`)).join('')}</div>
-    <p class="cfg-label">Dificuldade</p>
-    <div class="cfg-row">${[['misturado', 'Misturado'], ['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']]
-      .map(([v, label]) => chip(label, cfg.difficulty === v, `data-cfg-diff="${v}"`)).join('')}</div>
-    <p class="cfg-label">Temas ${cfg.categories.length ? `(${cfg.categories.length})` : '(todos)'}</p>
-    <div class="cfg-row wrap">${(state.quizCategories || []).map((c) =>
-      chip(c, cfg.categories.includes(c), `data-cfg-cat="${escapeHtml(c)}"`)).join('')}</div>`;
-  els.quizConfig.querySelectorAll('[data-cfg-time]').forEach((b) =>
-    b.addEventListener('click', () => send({ type: 'tv:quiz-config', time: Number(b.dataset.cfgTime) })));
-  els.quizConfig.querySelectorAll('[data-cfg-count]').forEach((b) =>
-    b.addEventListener('click', () => send({ type: 'tv:quiz-config', count: Number(b.dataset.cfgCount) })));
-  els.quizConfig.querySelectorAll('[data-cfg-diff]').forEach((b) =>
-    b.addEventListener('click', () => send({ type: 'tv:quiz-config', difficulty: b.dataset.cfgDiff })));
-  els.quizConfig.querySelectorAll('[data-cfg-cat]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const cats = cfg.categories.includes(b.dataset.cfgCat)
-        ? cfg.categories.filter((c) => c !== b.dataset.cfgCat)
-        : [...cfg.categories, b.dataset.cfgCat];
-      send({ type: 'tv:quiz-config', categories: cats });
-    }));
-}
 let gameTimerInterval = null;
 function renderGameStage() {
   const g = state?.game;
@@ -186,6 +153,7 @@ function renderGameStage() {
   clearInterval(gameTimerInterval);
   if (!show) { els.gameStage.innerHTML = ''; return; }
   if (g.id === 'devaneio') { renderDevaneio(g); return; }
+  if (g.id === 'stop') { renderStop(g); return; }
   if (g.id !== 'quiz') return;
   const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
   const avatarOf = (id) => {
@@ -199,6 +167,42 @@ function renderGameStage() {
       ${g.phase === 'reveal' && g.lastPoints[row.playerId] ? `<em>+${g.lastPoints[row.playerId]}</em>` : ''}
       <b>${row.score}</b>
     </div>`).join('');
+  if (g.phase === 'setup') {
+    const cfg = state.quizConfig || { difficulty: 'misturado', categories: [] };
+    const chip = (label, active, attrs) =>
+      `<button type="button" class="cfg-chip big ${active ? 'active' : ''}" ${attrs}>${label}</button>`;
+    els.gameStage.innerHTML = `
+      <div class="quiz-wrap">
+        <p class="quiz-eyebrow">Quiz Geral</p>
+        <h2 class="quiz-final">Quais temas?</h2>
+        <div class="cfg-row center">${(state.quizCategories || []).map((c) =>
+          chip(c, cfg.categories.includes(c), `data-cfg-cat="${escapeHtml(c)}"`)).join('')}</div>
+        <p class="devaneio-hint">${cfg.categories.length ? `${cfg.categories.length} tema(s) escolhido(s)` : 'Nenhum escolhido = todos os temas'}</p>
+        <h2 class="quiz-setup-title">Dificuldade</h2>
+        <div class="cfg-row center">${[['misturado', 'Misturado'], ['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']]
+          .map(([v, label]) => chip(label, cfg.difficulty === v, `data-cfg-diff="${v}"`)).join('')}</div>
+        <div class="quiz-actions">
+          <button class="primary-button" data-game-action="begin" type="button">▶ Começar o Quiz</button>
+          <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button>
+        </div>
+      </div>`;
+    els.gameStage.querySelectorAll('[data-cfg-cat]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const cats = cfg.categories.includes(b.dataset.cfgCat)
+          ? cfg.categories.filter((c) => c !== b.dataset.cfgCat)
+          : [...cfg.categories, b.dataset.cfgCat];
+        send({ type: 'tv:quiz-config', categories: cats });
+      }));
+    els.gameStage.querySelectorAll('[data-cfg-diff]').forEach((b) =>
+      b.addEventListener('click', () => send({ type: 'tv:quiz-config', difficulty: b.dataset.cfgDiff })));
+    els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (button.dataset.gameAction === 'begin') send({ type: 'tv:quiz-begin' });
+        else send({ type: 'tv:end-game' });
+      });
+    });
+    return;
+  }
   if (g.phase === 'finished') {
     els.gameStage.innerHTML = `
       <div class="quiz-wrap">
@@ -292,11 +296,11 @@ function renderDevaneio(g) {
       </div>
       ${g.phase === 'vote' ? `<p class="devaneio-hint">${g.voteCount} de ${g.playerCount - 1} votos — votem no celular</p>` : ''}
       <div class="quiz-scores">${scoreboard}</div>
-      ${g.phase === 'reveal' ? `<div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">${g.round >= g.totalRounds ? 'Ver o resultado' : 'Próximo sonho'}</button></div>` : ''}`;
+      ${g.phase === 'reveal' ? `<div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">Próximo sonho</button></div>` : ''}`;
   }
   els.gameStage.innerHTML = `
     <div class="quiz-wrap">
-      <p class="quiz-eyebrow">Devaneio · rodada ${g.round} de ${g.totalRounds}</p>
+      <p class="quiz-eyebrow">Devaneio · rodada ${g.round} · primeiro a 30 vence</p>
       ${body}
       <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
     </div>`;
@@ -304,6 +308,76 @@ function renderDevaneio(g) {
     button.addEventListener('click', () => {
       if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
       else if (button.dataset.gameAction === 'next') send({ type: 'tv:devaneio-next' });
+      else send({ type: 'tv:end-game' });
+    });
+  });
+}
+
+function renderStop(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const avatarOf = (id) => {
+    const p = state.players.find((pl) => pl.id === id);
+    return window.MONSTER_AVATARS[p?.avatar] || window.MONSTER_AVATARS['monstro-azul'];
+  };
+  const scoreboard = g.scores.map((row, i) => `
+    <div class="quiz-score-row ${i === 0 && row.score > 0 ? 'leader' : ''}">
+      <span>${i + 1}º</span><img src="${avatarOf(row.playerId)}" alt="">
+      <strong>${escapeHtml(nameOf(row.playerId))}</strong>
+      ${g.phase === 'reveal' && g.lastPoints[row.playerId] ? `<em>+${g.lastPoints[row.playerId]}</em>` : ''}
+      <b>${row.score}</b>
+    </div>`).join('');
+  let body = '';
+  if (g.phase === 'finished') {
+    body = `<h2 class="quiz-final">⚡ ${escapeHtml(nameOf(g.scores[0]?.playerId))} foi o mais rápido!</h2>
+      <div class="quiz-scores final">${scoreboard}</div>
+      <div class="quiz-actions">
+        <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>
+        <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button>
+      </div>`;
+  } else if (g.phase === 'writing') {
+    body = `<div class="stop-letter-big">${g.letter}</div>
+      <div class="stop-cats">${g.categories.map((c) => `<span>${escapeHtml(c)}</span>`).join('')}</div>
+      <p class="devaneio-hint"><strong id="stopTimer">--</strong> · ${g.answeredCount} de ${g.playerCount} já entregaram</p>
+      <div class="quiz-scores">${scoreboard}</div>`;
+  } else {
+    const rows = g.scores.map((row) => row.playerId);
+    body = `${g.stopperId ? `<p class="devaneio-clue">STOP de ${escapeHtml(nameOf(g.stopperId))}! 🛑</p>` : ''}
+      <table class="stop-table">
+        <tr><th></th>${g.categories.map((c) => `<th>${escapeHtml(c)}</th>`).join('')}</tr>
+        ${rows.map((pid) => `<tr>
+          <td class="stop-name"><img src="${avatarOf(pid)}" alt=""> ${escapeHtml(nameOf(pid))}</td>
+          ${g.categories.map((c, i) => {
+            const word = g.answers[pid]?.[i] || '—';
+            const contests = g.contestCounts[`${pid}:${i}`] || 0;
+            return `<td class="${contests ? 'contested' : ''}">${escapeHtml(word)}${contests ? ` <em>🚫${contests}</em>` : ''}</td>`;
+          }).join('')}
+        </tr>`).join('')}
+      </table>
+      <p class="devaneio-hint">${g.phase === 'contest'
+        ? 'Alguém inventou palavra? Toque nela no celular para contestar!'
+        : 'Única vale 10 · repetida vale 5 · STOP válido +5'}</p>
+      <div class="quiz-scores">${scoreboard}</div>
+      <div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">
+        ${g.phase === 'contest' ? 'Contar os pontos' : g.round >= g.totalRounds ? 'Ver o resultado' : 'Próxima letra'}</button></div>`;
+  }
+  els.gameStage.innerHTML = `
+    <div class="quiz-wrap">
+      <p class="quiz-eyebrow">Stop Relâmpago · rodada ${g.round} de ${g.totalRounds}</p>
+      ${body}
+      <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
+    </div>`;
+  if (g.phase === 'writing') {
+    const tick = () => {
+      const el = document.querySelector('#stopTimer');
+      if (el) el.textContent = `${Math.max(0, Math.ceil((g.endsAt - Date.now()) / 1000))}s`;
+    };
+    tick();
+    gameTimerInterval = setInterval(tick, 250);
+  }
+  els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else if (button.dataset.gameAction === 'next') send({ type: 'tv:stop-next' });
       else send({ type: 'tv:end-game' });
     });
   });

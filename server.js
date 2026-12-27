@@ -105,6 +105,20 @@ function publicGame(room, playerId = null) {
       lastPoints: g.lastPoints,
     };
   }
+  if (g.id === 'stop') {
+    return {
+      id: 'stop', phase: g.phase, round: g.round, totalRounds: g.totalRounds,
+      letter: g.letter, categories: g.categories, endsAt: g.endsAt,
+      answeredCount: g.answers.size, playerCount: g.playerIds.length,
+      stopperId: g.stopperId,
+      answers: g.phase === 'writing' ? {} : Object.fromEntries(g.answers),
+      contestCounts: [...g.contests.values()].flatMap((set) => [...set])
+        .reduce((acc, key) => { acc[key] = (acc[key] || 0) + 1; return acc; }, {}),
+      scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score }))
+        .sort((a, b) => b.score - a.score),
+      lastPoints: g.lastPoints,
+    };
+  }
   if (g.id === 'devaneio') {
     return {
       id: 'devaneio', phase: g.phase, round: g.round, totalRounds: g.totalRounds,
@@ -144,14 +158,93 @@ function devaneioRound(room) {
   devaneioDraw(room);
   broadcast(room);
 }
+const STOP_CATEGORIES = ['Nome', 'Cidade', 'Animal', 'Comida', 'Objeto', 'Profissão', 'Cor', 'Fruta', 'Filme', 'País', 'Esporte', 'Instrumento'];
+const STOP_LETTERS = 'ABCDEFGHILMNOPRSTV';
+function stopRound(room) {
+  const g = room.game;
+  g.letter = STOP_LETTERS[Math.floor(Math.random() * STOP_LETTERS.length)];
+  g.categories = shuffled(STOP_CATEGORIES).slice(0, 5);
+  g.answers = new Map();
+  g.contests = new Map();
+  g.stopperId = null;
+  g.lastPoints = {};
+  g.phase = 'writing';
+  g.endsAt = Date.now() + 90000;
+  broadcast(room);
+  clearTimeout(g.timer);
+  g.timer = setTimeout(() => stopReveal(room), 90000);
+}
+function stopReveal(room) {
+  const g = room.game;
+  if (!g || g.id !== 'stop' || g.phase !== 'writing') return;
+  clearTimeout(g.timer);
+  g.phase = 'contest';
+  g.endsAt = Date.now() + 25000;
+  broadcast(room);
+  g.timer = setTimeout(() => stopScore(room), 25000);
+}
+function normalizeWord(w) {
+  return String(w || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+function stopScore(room) {
+  const g = room.game;
+  if (!g || g.id !== 'stop' || g.phase !== 'contest') return;
+  clearTimeout(g.timer);
+  const add = (pid, pts) => {
+    g.scores.set(pid, (g.scores.get(pid) || 0) + pts);
+    g.lastPoints[pid] = (g.lastPoints[pid] || 0) + pts;
+  };
+  g.categories.forEach((cat, i) => {
+    const counts = {};
+    for (const pid of g.playerIds) {
+      const w = normalizeWord(g.answers.get(pid)?.[i]);
+      if (w) counts[w] = (counts[w] || 0) + 1;
+    }
+    for (const pid of g.playerIds) {
+      const raw = g.answers.get(pid)?.[i] || '';
+      const w = normalizeWord(raw);
+      const validLetter = w && w[0] === g.letter.toLowerCase() && w.length > 1;
+      const contestVotes = [...g.contests.values()].filter((set) => set.has(`${pid}:${i}`)).length;
+      const contestedOut = contestVotes > Math.floor((g.playerIds.length - 1) / 2);
+      if (!validLetter || contestedOut) continue;
+      add(pid, counts[w] > 1 ? 5 : 10);
+    }
+  });
+  if (g.stopperId) {
+    const words = g.answers.get(g.stopperId) || [];
+    const allValid = words.every((w) => {
+      const n = normalizeWord(w);
+      return n && n[0] === g.letter.toLowerCase() && n.length > 1;
+    });
+    if (allValid) add(g.stopperId, 5);
+  }
+  g.phase = 'reveal';
+  g.endsAt = null;
+  broadcast(room);
+}
+function startStop(room) {
+  const players = [...room.players.values()].filter((p) => p.connected);
+  if (players.length < 2) return false;
+  clearTimeout(room.game?.timer);
+  room.game = {
+    id: 'stop', phase: 'writing', round: 1, totalRounds: 5,
+    playerIds: players.map((p) => p.id),
+    scores: new Map(players.map((p) => [p.id, 0])),
+    letter: '', categories: [], answers: new Map(), contests: new Map(),
+    stopperId: null, lastPoints: {}, timer: null, endsAt: null,
+  };
+  room.mode = 'game';
+  stopRound(room);
+  return true;
+}
 function startDevaneio(room) {
   const players = [...room.players.values()].filter((p) => p.connected);
   if (players.length < 3) return false;
   clearTimeout(room.game?.timer);
-  const deck = shuffled(Array.from({ length: 24 }, (_, i) => i));
+  const deck = shuffled(Array.from({ length: 72 }, (_, i) => i));
   room.game = {
     id: 'devaneio', phase: 'clue', round: 1,
-    totalRounds: Math.min(6, players.length),
+    totalRounds: 99,
     playerIds: players.map((p) => p.id),
     hands: new Map(players.map((p) => [p.id, deck.splice(0, 6)])),
     deck, scores: new Map(players.map((p) => [p.id, 0])),
@@ -218,12 +311,12 @@ function startQuiz(room) {
   const players = [...room.players.values()].filter((p) => p.connected);
   if (!players.length) return false;
   clearTimeout(room.game?.timer);
-  const cfg = room.quizConfig || { time: 15, count: 10, difficulty: 'misturado', categories: [] };
+  const cfg = { time: 15, count: 10, difficulty: room.quizConfig?.difficulty || 'misturado', categories: room.quizConfig?.categories || [] };
   let pool = QUIZ_BANK.filter((q) =>
     (!cfg.categories.length || cfg.categories.includes(q[0]))
     && (cfg.difficulty === 'misturado' || q[4] === cfg.difficulty));
-  if (pool.length < cfg.count) pool = QUIZ_BANK.filter((q) => !cfg.categories.length || cfg.categories.includes(q[0]));
-  if (pool.length < cfg.count) pool = QUIZ_BANK;
+  if (!pool.length) pool = QUIZ_BANK.filter((q) => !cfg.categories.length || cfg.categories.includes(q[0]));
+  if (!pool.length) pool = QUIZ_BANK;
   room.game = {
     id: 'quiz', phase: 'question', index: -1, timeLimit: cfg.time,
     questions: shuffled(pool).slice(0, cfg.count),
@@ -496,8 +589,6 @@ wss.on('connection', (ws) => {
       }
       if (message.type === 'tv:quiz-config') {
         const cfg = room.quizConfig;
-        if ([10, 15, 20, 30].includes(message.time)) cfg.time = message.time;
-        if ([5, 10, 15].includes(message.count)) cfg.count = message.count;
         if (['misturado', 'facil', 'medio', 'dificil'].includes(message.difficulty)) cfg.difficulty = message.difficulty;
         if (Array.isArray(message.categories)) {
           cfg.categories = message.categories.filter((c) => QUIZ_CATEGORIES.includes(c)).slice(0, 20);
@@ -505,16 +596,35 @@ wss.on('connection', (ws) => {
         broadcast(room);
       }
       if (message.type === 'tv:start-game') {
-        if (room.selectedGame === 'quiz') startQuiz(room);
+        if (room.selectedGame === 'quiz') {
+          room.mode = 'game';
+          room.game = { id: 'quiz', phase: 'setup', index: -1, questions: [], options: [],
+            correctIndex: null, current: null, answers: new Map(), scores: new Map(),
+            lastPoints: {}, endsAt: null, timeLimit: 15, timer: null };
+          broadcast(room);
+        }
         else if (room.selectedGame === 'devaneio') startDevaneio(room);
+        else if (room.selectedGame === 'stop') startStop(room);
         else if (room.selectedGame === 'kart') { room.mode = 'kart-race'; broadcast(room); }
+      }
+      if (message.type === 'tv:stop-next') {
+        const g = room.game;
+        if (g?.id === 'stop' && g.phase === 'contest') stopScore(room);
+        else if (g?.id === 'stop' && g.phase === 'reveal') {
+          if (g.round >= g.totalRounds) { g.phase = 'finished'; broadcast(room); }
+          else { g.round += 1; stopRound(room); }
+        }
       }
       if (message.type === 'tv:devaneio-next') {
         const g = room.game;
         if (g?.id === 'devaneio' && g.phase === 'reveal') {
-          if (g.round >= g.totalRounds) { g.phase = 'finished'; broadcast(room); }
+          const top = Math.max(...g.scores.values());
+          if (top >= 30 || g.deck.length < g.playerIds.length) { g.phase = 'finished'; broadcast(room); }
           else { g.round += 1; devaneioRound(room); }
         }
+      }
+      if (message.type === 'tv:quiz-begin') {
+        if (room.game?.id === 'quiz' && room.game.phase === 'setup') startQuiz(room);
       }
       if (message.type === 'tv:end-game') {
         clearTimeout(room.game?.timer);
@@ -585,6 +695,36 @@ wss.on('connection', (ws) => {
         g.votes.set(player.id, card);
         if (g.votes.size >= g.playerIds.length - 1) devaneioReveal(room);
         else broadcast(room);
+      }
+    }
+
+    if (message.type === 'player:stop-submit') {
+      const g = room.game;
+      if (g?.id === 'stop' && g.phase === 'writing' && g.playerIds.includes(player.id)
+        && !g.answers.has(player.id)) {
+        const words = Array.isArray(message.words)
+          ? message.words.slice(0, 5).map((w) => String(w || '').replace(/[<>]/g, '').trim().slice(0, 24))
+          : [];
+        while (words.length < 5) words.push('');
+        g.answers.set(player.id, words);
+        if (message.stopped && words.every((w) => w.length > 1)) {
+          g.stopperId = player.id;
+          stopReveal(room);
+          return;
+        }
+        broadcast(room);
+        if (g.answers.size >= g.playerIds.length) stopReveal(room);
+      }
+    }
+    if (message.type === 'player:stop-contest') {
+      const g = room.game;
+      const key = String(message.key || '');
+      if (g?.id === 'stop' && g.phase === 'contest' && g.playerIds.includes(player.id)
+        && !key.startsWith(`${player.id}:`)) {
+        if (!g.contests.has(player.id)) g.contests.set(player.id, new Set());
+        const set = g.contests.get(player.id);
+        if (set.has(key)) set.delete(key); else set.add(key);
+        broadcast(room);
       }
     }
 

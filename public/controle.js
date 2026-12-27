@@ -143,7 +143,7 @@ function renderDevaneioPanel(g) {
   const myScore = g.scores.find((row) => row.playerId === playerId)?.score || 0;
   const isStoryteller = playerId === g.storytellerId;
   const head = `<h2 class="game-title">🌙 Devaneio</h2>
-    <p class="hint center">Rodada ${g.round} de ${g.totalRounds} · seus pontos: <strong>${myScore}</strong></p>`;
+    <p class="hint center">Rodada ${g.round} · seus pontos: <strong>${myScore}</strong></p>`;
   if (g.phase === 'finished') {
     const place = g.scores.findIndex((row) => row.playerId === playerId) + 1;
     els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">${place === 1 ? '🏆 Você sonhou melhor!' : `Você ficou em ${place}º`}</p>
@@ -209,16 +209,96 @@ function renderDevaneioPanel(g) {
     <p class="quiz-phone-status">${myPoints > 0 ? `✨ +${myPoints} pontos!` : 'Nada dessa vez…'}</p>
     <p class="hint center">Olhe para a TV para ver de quem era cada carta.</p>`;
 }
+let stopRoundSeen = -1;
+let stopSubmitted = false;
+let stopContests = new Set();
+function renderStopPanel(g) {
+  if (g.round !== stopRoundSeen) { stopRoundSeen = g.round; stopSubmitted = false; stopContests = new Set(); }
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const myScore = g.scores.find((row) => row.playerId === playerId)?.score || 0;
+  const head = `<h2 class="game-title">⚡ Stop Relâmpago</h2>
+    <p class="hint center">Rodada ${g.round} de ${g.totalRounds} · letra <strong style="font-size:26px;color:#fbbf24">${g.letter}</strong> · seus pontos: <strong>${myScore}</strong></p>`;
+  if (g.phase === 'finished') {
+    const place = g.scores.findIndex((row) => row.playerId === playerId) + 1;
+    els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">${place === 1 ? '🏆 Você foi o mais rápido!' : `Você ficou em ${place}º`}</p>`;
+    return;
+  }
+  if (g.phase === 'writing') {
+    if (stopSubmitted) {
+      els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">✅ Entregue!</p>
+        <p class="hint center">${g.answeredCount} de ${g.playerCount} já entregaram. Olhe para a TV!</p>`;
+      return;
+    }
+    if (els.gameContent.dataset.stopRound === String(g.round)) return;
+    els.gameContent.dataset.stopRound = String(g.round);
+    els.gameContent.innerHTML = `${head}
+      ${g.categories.map((cat, i) => `
+        <div class="stop-field"><label>${cat} com ${g.letter}</label>
+        <input data-stop-field="${i}" autocomplete="off" placeholder="${g.letter}…"></div>`).join('')}
+      <button id="stopSend" class="stop-big" type="button">STOP!</button>
+      <p class="hint center">Preencha tudo e aperte STOP para encerrar a rodada.</p>`;
+    const fields = [...els.gameContent.querySelectorAll('[data-stop-field]')];
+    fields.forEach((field, i) => {
+      field.addEventListener('input', () => field.classList.toggle('filled', field.value.trim().length > 1));
+      field.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); if (fields[i + 1]) fields[i + 1].focus(); }
+      });
+    });
+    document.querySelector('#stopSend').addEventListener('click', () => {
+      const words = fields.map((f) => f.value.trim());
+      const stopped = words.every((w) => w.length > 1);
+      stopSubmitted = true;
+      delete els.gameContent.dataset.stopRound;
+      navigator.vibrate?.([40, 40, 80]);
+      send({ type: 'player:stop-submit', words, stopped });
+      renderStopPanel(g);
+    });
+    return;
+  }
+  delete els.gameContent.dataset.stopRound;
+  if (g.phase === 'contest') {
+    const others = g.scores.map((r) => r.playerId).filter((pid) => pid !== playerId);
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">Alguém inventou? Toque para contestar 🚫</p>
+      ${others.map((pid) => `<p class="hint"><strong>${nameOf(pid)}</strong></p>
+        ${g.categories.map((cat, i) => {
+          const word = g.answers[pid]?.[i] || '—';
+          const key = `${pid}:${i}`;
+          return `<button type="button" class="contest-word ${stopContests.has(key) ? 'mine' : ''}" data-contest="${key}">
+            ${cat}: <strong>${word}</strong>${g.contestCounts[key] ? ` · 🚫${g.contestCounts[key]}` : ''}</button>`;
+        }).join('')}`).join('')}`;
+    els.gameContent.querySelectorAll('[data-contest]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const key = b.dataset.contest;
+        if (stopContests.has(key)) stopContests.delete(key); else stopContests.add(key);
+        navigator.vibrate?.(25);
+        send({ type: 'player:stop-contest', key });
+      }));
+    return;
+  }
+  const myPoints = g.lastPoints[playerId] || 0;
+  els.gameContent.innerHTML = `${head}
+    <p class="quiz-phone-status">${myPoints > 0 ? `⚡ +${myPoints} pontos!` : 'Nada dessa vez…'}</p>
+    <p class="hint center">Olhe para a TV para ver as respostas.</p>`;
+}
 function renderGamePanel() {
   const g = state?.game;
   if (!g) { els.gameContent.innerHTML = ''; return; }
   if (g.id === 'devaneio') { renderDevaneioPanel(g); return; }
+  if (g.id === 'stop') { renderStopPanel(g); return; }
   if (g.id !== 'quiz') { els.gameContent.innerHTML = ''; return; }
   if (g.index !== quizQuestionIndex) { quizQuestionIndex = g.index; quizChoice = null; }
   const symbols = ['▲', '●', '■', '◆'];
   const colors = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];
   const myScore = g.scores.find((row) => row.playerId === playerId)?.score || 0;
   const myPoints = g.lastPoints[playerId];
+  if (g.phase === 'setup') {
+    els.gameContent.innerHTML = `
+      <h2 class="game-title">Quiz Geral</h2>
+      <p class="quiz-phone-status">O anfitrião está escolhendo os temas…</p>
+      <p class="hint center">Prepare os polegares!</p>`;
+    return;
+  }
   if (g.phase === 'finished') {
     const place = g.scores.findIndex((row) => row.playerId === playerId) + 1;
     els.gameContent.innerHTML = `
