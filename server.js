@@ -31,12 +31,13 @@ const GAMES = [
   { id: 'velha', name: 'Jogo da Velha' },
   { id: 'devaneio', name: 'Devaneio' },
   { id: 'telefone', name: 'Telefone Desenhado' },
+  { id: 'decrypto', name: 'Decrypto' },
   { id: 'kart', name: 'Kart do Sofá' },
   { id: 'arena', name: 'Arena Explosiva' },
   { id: 'golfe', name: 'Mini Golfe' },
   { id: 'boliche', name: 'Boliche do Sofá' },
 ];
-const SIMPLE_GAMES = ['quiz', 'stop', 'desenha', 'impostor', 'cartas', 'velha', 'devaneio', 'telefone'];
+const SIMPLE_GAMES = ['quiz', 'stop', 'desenha', 'impostor', 'cartas', 'velha', 'devaneio', 'telefone', 'decrypto'];
 const QUIZ_BANK = [
   ['Geografia','Qual é a capital da Austrália?','Camberra',['Sydney','Melbourne','Perth'],'dificil'],
   ['Geografia','Qual rio passa pela cidade de Paris?','Sena',['Tamisa','Danúbio','Reno'],'medio'],
@@ -212,6 +213,24 @@ function publicGame(room, playerId = null) {
         ? g.chains.map((c) => ({ ownerId: c.ownerId, entries: c.entries.slice(0, g.revealStep + 1) }))
         : [],
       revealChain: g.revealChain, revealStep: g.revealStep,
+      scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score })),
+      lastPoints: g.lastPoints,
+    };
+  }
+  if (g.id === 'decrypto') {
+    const team = playerId ? decryptoTeamOf(g, playerId) : null;
+    return {
+      id: 'decrypto', phase: g.phase, round: g.round, teams: g.teams,
+      codifiers: g.codifiers, tokens: g.tokens, winner: g.winner,
+      clues: g.clues, history: g.history,
+      myTeam: team,
+      myWords: team === null ? null : g.teamWords[team],
+      myCode: team !== null && g.codifiers[team] === playerId && g.phase === 'clues' ? g.codes[team] : null,
+      isCodifier: team !== null && g.codifiers[team] === playerId,
+      codes: g.phase === 'reveal' || g.phase === 'finished' ? g.codes : null,
+      intercept: g.phase === 'reveal' || g.phase === 'finished' ? g.intercept : null,
+      own: g.phase === 'reveal' || g.phase === 'finished' ? g.own : null,
+      doneClues: g.clues.map(Boolean), doneIntercept: g.intercept.map(Boolean), doneOwn: g.own.map(Boolean),
       scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score })),
       lastPoints: g.lastPoints,
     };
@@ -572,6 +591,57 @@ function telefoneSubmit(room, playerId, entry) {
       g.revealChain = 0;
       g.revealStep = 0;
     }
+  }
+  broadcast(room);
+}
+const DECRYPTO_WORDS = ['praia','relógio','cachorro','montanha','ponte','espelho','jardim','trem','lua','fogo',
+'rio','castelo','chave','nuvem','ouro','vento','livro','ilha','estrela','neve','mar','floresta','torre','navio',
+'sol','pedra','cristal','asas','coroa','farol','deserto','gelo','vulcão','campo','cidade','porto','trilha','sino'];
+function decryptoCode() {
+  const nums = shuffled([1, 2, 3, 4]);
+  return nums.slice(0, 3);
+}
+function startDecrypto(room) {
+  const players = [...room.players.values()].filter((p) => p.connected);
+  if (players.length < 4) return false;
+  clearTimeout(room.game?.timer);
+  const words = shuffled(DECRYPTO_WORDS);
+  const teams = [[], []];
+  players.forEach((p, i) => teams[i % 2].push(p.id));
+  room.game = {
+    id: 'decrypto', phase: 'clues', round: 1,
+    teams, teamWords: [words.slice(0, 4), words.slice(4, 8)],
+    codifiers: [teams[0][0], teams[1][0]],
+    codes: [decryptoCode(), decryptoCode()],
+    clues: [null, null], intercept: [null, null], own: [null, null],
+    tokens: [{ intercept: 0, error: 0 }, { intercept: 0, error: 0 }],
+    history: [], winner: null, lastPoints: {},
+    scores: new Map(players.map((p) => [p.id, 0])),
+    playerIds: players.map((p) => p.id), timer: null, endsAt: null,
+  };
+  room.mode = 'game';
+  broadcast(room);
+  return true;
+}
+function decryptoTeamOf(g, playerId) {
+  return g.teams[0].includes(playerId) ? 0 : g.teams[1].includes(playerId) ? 1 : null;
+}
+function decryptoAdvance(room) {
+  const g = room.game;
+  if (g.phase === 'clues' && g.clues[0] && g.clues[1]) g.phase = 'intercept';
+  else if (g.phase === 'intercept' && g.intercept[0] && g.intercept[1]) g.phase = 'own';
+  else if (g.phase === 'own' && g.own[0] && g.own[1]) {
+    for (let t = 0; t < 2; t += 1) {
+      const enemy = 1 - t;
+      if (g.round > 1 && JSON.stringify(g.intercept[enemy]) === JSON.stringify(g.codes[t])) {
+        g.tokens[enemy].intercept += 1;
+      }
+      if (JSON.stringify(g.own[t]) !== JSON.stringify(g.codes[t])) g.tokens[t].error += 1;
+      g.history.push({ team: t, clues: g.clues[t], code: g.codes[t] });
+    }
+    g.phase = 'reveal';
+    const winner = [0, 1].find((t) => g.tokens[t].intercept >= 2 || g.tokens[1 - t].error >= 2);
+    if (winner !== undefined) { g.winner = winner; g.phase = 'finished'; }
   }
   broadcast(room);
 }
@@ -1020,6 +1090,33 @@ function scheduleBots(room) {
       });
     }
   }
+  if (g.id === 'decrypto') {
+    for (const bot of bots) {
+      const team = decryptoTeamOf(g, bot.id);
+      if (team === null) continue;
+      if (g.phase === 'clues' && g.codifiers[team] === bot.id && !g.clues[team]) {
+        acts.push(() => {
+          if (g.phase !== 'clues' || g.clues[team]) return;
+          g.clues[team] = g.codes[team].map((n) => `dica do ${g.teamWords[team][n - 1].length}`);
+          decryptoAdvance(room);
+        });
+      }
+      if (g.phase === 'intercept' && !g.intercept[team]) {
+        acts.push(() => {
+          if (g.phase !== 'intercept' || g.intercept[team]) return;
+          g.intercept[team] = decryptoCode();
+          decryptoAdvance(room);
+        });
+      }
+      if (g.phase === 'own' && !g.own[team] && g.codifiers[team] !== bot.id) {
+        acts.push(() => {
+          if (g.phase !== 'own' || g.own[team]) return;
+          g.own[team] = Math.random() < 0.6 ? [...g.codes[team]] : decryptoCode();
+          decryptoAdvance(room);
+        });
+      }
+    }
+  }
   if (g.id === 'ludo') {
     for (const bot of bots) {
       if (g.playerIds[g.turnIndex] === bot.id && g.phase === 'roll') acts.push(() => {
@@ -1385,6 +1482,7 @@ wss.on('connection', (ws) => {
         else if (room.selectedGame === 'cartas') startCartas(room);
         else if (room.selectedGame === 'ludo') startLudo(room);
         else if (room.selectedGame === 'telefone') startTelefone(room);
+        else if (room.selectedGame === 'decrypto') startDecrypto(room);
         else if (room.selectedGame === 'stop') {
           room.mode = 'game';
           room.game = { id: 'stop', phase: 'setup', round: 1, totalRounds: 5,
@@ -1394,6 +1492,17 @@ wss.on('connection', (ws) => {
           broadcast(room);
         }
         else if (room.selectedGame === 'kart') { room.mode = 'kart-race'; broadcast(room); }
+      }
+      if (message.type === 'tv:decrypto-next') {
+        const g = room.game;
+        if (g?.id === 'decrypto' && g.phase === 'reveal') {
+          g.round += 1;
+          g.codifiers = [g.teams[0][(g.round - 1) % g.teams[0].length], g.teams[1][(g.round - 1) % g.teams[1].length]];
+          g.codes = [decryptoCode(), decryptoCode()];
+          g.clues = [null, null]; g.intercept = [null, null]; g.own = [null, null];
+          g.phase = 'clues';
+          broadcast(room);
+        }
       }
       if (message.type === 'tv:telefone-next') {
         const g = room.game;
@@ -1545,6 +1654,39 @@ wss.on('connection', (ws) => {
         })),
       })).filter((stroke) => stroke.points.length > 1);
       telefoneSubmit(room, player.id, { type: 'drawing', strokes });
+    }
+    if (message.type === 'player:decrypto-clues') {
+      const g = room.game;
+      const team = g?.id === 'decrypto' ? decryptoTeamOf(g, player.id) : null;
+      if (g?.id === 'decrypto' && g.phase === 'clues' && team !== null
+        && g.codifiers[team] === player.id && !g.clues[team]) {
+        const clues = (Array.isArray(message.clues) ? message.clues : [])
+          .slice(0, 3).map((c) => String(c || '').replace(/[<>]/g, '').trim().slice(0, 30));
+        if (clues.length === 3 && clues.every(Boolean)) {
+          g.clues[team] = clues;
+          decryptoAdvance(room);
+        }
+      }
+    }
+    if (message.type === 'player:decrypto-guess') {
+      const g = room.game;
+      const team = g?.id === 'decrypto' ? decryptoTeamOf(g, player.id) : null;
+      const guess = (Array.isArray(message.guess) ? message.guess : []).slice(0, 3).map(Number);
+      const valid = guess.length === 3 && new Set(guess).size === 3
+        && guess.every((n) => n >= 1 && n <= 4);
+      if (g?.id === 'decrypto' && team !== null && valid) {
+        if (g.phase === 'intercept' && g.round > 1 && !g.intercept[team]) {
+          g.intercept[team] = guess;
+          decryptoAdvance(room);
+        } else if (g.phase === 'intercept' && g.round === 1) {
+          g.intercept[team] = guess;
+          if (g.intercept[0] && g.intercept[1]) { g.phase = 'own'; }
+          broadcast(room);
+        } else if (g.phase === 'own' && !g.own[team] && g.codifiers[team] !== player.id) {
+          g.own[team] = guess;
+          decryptoAdvance(room);
+        }
+      }
     }
     if (message.type === 'player:ludo-roll') ludoRoll(room, player.id);
     if (message.type === 'player:ludo-move') ludoMove(room, player.id, Number(message.pawn));

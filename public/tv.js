@@ -14,6 +14,7 @@ const GAME_STYLE = {
   velha: { color: '#a855f7', detail: 'clássico · 2' },
   devaneio: { color: '#8b5cf6', detail: 'sonhos · 3–12' },
   telefone: { color: '#f59e0b', detail: 'desenho · 3–12' },
+  decrypto: { color: '#0ea5e9', detail: 'código · 4–12' },
 };
 const QUIZ_SYMBOLS = ['▲', '●', '■', '◆'];
 const QUIZ_COLORS = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];
@@ -79,10 +80,10 @@ function renderState(nextState) {
   els.roomCode.textContent = state.code;
   els.connectedCount.textContent = state.connectedCount;
   els.readyCount.textContent = state.readyCount;
-  const playable = ['quiz', 'kart', 'devaneio', 'stop', 'desenha', 'impostor', 'velha', 'cartas', 'ludo', 'telefone'].includes(state.selectedGame);
+  const playable = ['quiz', 'kart', 'devaneio', 'stop', 'desenha', 'impostor', 'velha', 'cartas', 'ludo', 'telefone', 'decrypto'].includes(state.selectedGame);
   els.playButton.classList.toggle('hidden', !(playable && state.mode === 'lobby'));
   const selectedName = state.games.find((g) => g.id === state.selectedGame)?.name || '';
-  const MIN_PLAYERS = { quiz: 1, stop: 2, desenha: 3, impostor: 4, cartas: 2, velha: 2, devaneio: 3, telefone: 3, kart: 1 };
+  const MIN_PLAYERS = { quiz: 1, stop: 2, desenha: 3, impostor: 4, cartas: 2, velha: 2, devaneio: 3, telefone: 3, decrypto: 4, kart: 1 };
   const minPlayers = MIN_PLAYERS[state.selectedGame] || 1;
   const connected = state.players.filter((p) => p.connected).length;
   els.playButton.disabled = connected < minPlayers;
@@ -181,6 +182,7 @@ function renderGameStage() {
   if (g.id === 'cartas') { renderCartas(g); return; }
   if (g.id === 'ludo') { renderLudo(g); return; }
   if (g.id === 'telefone') { renderTelefone(g); return; }
+  if (g.id === 'decrypto') { renderDecrypto(g); return; }
   if (g.id !== 'quiz') return;
   const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
   const avatarOf = (id) => {
@@ -807,6 +809,52 @@ function renderTelefone(g) {
     button.addEventListener('click', () => {
       if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
       else if (button.dataset.gameAction === 'next') send({ type: 'tv:telefone-next' });
+      else send({ type: 'tv:end-game' });
+    });
+  });
+}
+
+function renderDecrypto(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const avatarOf = (id) => window.MONSTER_AVATARS[state.players.find((p) => p.id === id)?.avatar] || '';
+  const teamName = ['🔵 Time Azul', '🔴 Time Vermelho'];
+  const phaseText = {
+    clues: 'Os codificadores estão escrevendo as dicas…',
+    intercept: g.round === 1 ? 'Primeira rodada: sem interceptação ainda' : 'Tentem interceptar o código do outro time!',
+    own: 'Agora cada time decifra o próprio código',
+    reveal: 'Revelação!',
+    finished: g.winner === 0 ? '🔵 O Time Azul venceu!' : '🔴 O Time Vermelho venceu!',
+  }[g.phase];
+  const teamCard = (t) => `
+    <div class="decrypto-team team-${t}">
+      <h3>${teamName[t]}</h3>
+      <div class="decrypto-members">${g.teams[t].map((id) => `
+        <span class="decrypto-member"><img src="${avatarOf(id)}" alt="">${escapeHtml(nameOf(id))}${g.codifiers[t] === id ? ' 🔐' : ''}</span>`).join('')}
+      </div>
+      <p class="decrypto-tokens">🏆 Interceptações: ${g.tokens[t].intercept}/2 · ❌ Erros: ${g.tokens[t].error}/2</p>
+      ${g.clues[t] ? `<p class="decrypto-clues">${g.clues[t].map(escapeHtml).join(' · ')}</p>` : '<p class="hint">aguardando dicas…</p>'}
+      ${(g.phase === 'reveal' || g.phase === 'finished') && g.codes ? `
+        <p class="hint">Código: <strong>${g.codes[t].join('-')}</strong> ·
+        próprio time chutou ${g.own[t]?.join('-') || '—'} ·
+        adversário chutou ${g.intercept[1 - t]?.join('-') || '—'}</p>` : ''}
+    </div>`;
+  els.gameStage.innerHTML = `
+    <div class="quiz-wrap">
+      <p class="quiz-eyebrow">Decrypto · Rodada ${g.round}</p>
+      <h2 class="devaneio-title">${phaseText}</h2>
+      <div class="decrypto-grid">${teamCard(0)}${teamCard(1)}</div>
+      ${g.history.length ? `<p class="hint">Dicas anteriores: ${g.history.map((h) =>
+        `${h.team === 0 ? '🔵' : '🔴'} ${h.clues.map(escapeHtml).join(' / ')} → ${h.code.join('-')}`).join(' &nbsp;·&nbsp; ')}</p>` : ''}
+      ${g.phase === 'reveal' ? '<div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">Próxima rodada ▶</button></div>' : ''}
+      ${g.phase === 'finished' ? `<div class="quiz-actions">
+        <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>
+        <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button></div>` : ''}
+      <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
+    </div>`;
+  els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else if (button.dataset.gameAction === 'next') send({ type: 'tv:decrypto-next' });
       else send({ type: 'tv:end-game' });
     });
   });

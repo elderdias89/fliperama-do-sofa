@@ -776,6 +776,73 @@ function renderTelefonePanel(g) {
     send({ type: 'player:telefone-drawing', strokes: telefoneStrokes });
   });
 }
+let decryptoGuess = [];
+function renderDecryptoPanel(g) {
+  const teamName = g.myTeam === 0 ? '🔵 Time Azul' : '🔴 Time Vermelho';
+  const head = `<h2 class="game-title">🔐 Decrypto</h2>
+    <p class="hint center">${teamName} · Rodada ${g.round}</p>
+    <div class="decrypto-words">${(g.myWords || []).map((w, i) =>
+      `<div class="decrypto-word">${i + 1}. ${w}</div>`).join('')}</div>`;
+  if (g.phase === 'clues') {
+    if (g.isCodifier) {
+      if (els.gameContent.dataset.decryptoClues === String(g.round)
+        && document.querySelector('#decryptoClue0')) return;
+      els.gameContent.dataset.decryptoClues = String(g.round);
+      els.gameContent.innerHTML = `${head}
+        <p class="quiz-phone-status">Seu código secreto: <strong>${g.myCode.join('-')}</strong></p>
+        ${g.myCode.map((n, i) => `<input id="decryptoClue${i}" class="clue-input" maxlength="30"
+          placeholder="Dica para ${n} (${g.myWords[n - 1]})" autocomplete="off">`).join('')}
+        <button id="decryptoSendClues" class="primary-button big" type="button">Enviar dicas</button>`;
+      document.querySelector('#decryptoSendClues').addEventListener('click', () => {
+        const clues = [0, 1, 2].map((i) => document.querySelector(`#decryptoClue${i}`).value.trim());
+        if (clues.every(Boolean)) send({ type: 'player:decrypto-clues', clues });
+      });
+    } else {
+      els.gameContent.innerHTML = `${head}
+        <p class="quiz-phone-status">🔐 O codificador do seu time está escrevendo as dicas…</p>`;
+    }
+    return;
+  }
+  if (g.phase === 'intercept' || g.phase === 'own') {
+    const enemy = 1 - g.myTeam;
+    const done = g.phase === 'intercept' ? g.doneIntercept[g.myTeam] : g.doneOwn[g.myTeam];
+    const clues = g.phase === 'intercept' ? g.clues[enemy] : g.clues[g.myTeam];
+    if (g.phase === 'own' && g.isCodifier) {
+      els.gameContent.innerHTML = `${head}
+        <p class="quiz-phone-status">Seu time está decifrando suas dicas: ${(clues || []).join(' · ')}</p>`;
+      return;
+    }
+    if (done) {
+      els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">✓ Chute enviado! Esperando…</p>`;
+      return;
+    }
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">${g.phase === 'intercept'
+        ? `Interceptem! Dicas do outro time: <strong>${(clues || []).join(' · ')}</strong>`
+        : `Decifrem! Dicas do seu time: <strong>${(clues || []).join(' · ')}</strong>`}</p>
+      <p class="quiz-phone-status">Seu chute: <strong>${decryptoGuess.join('-') || '—'}</strong></p>
+      <div class="decrypto-pad">${[1, 2, 3, 4].map((n) =>
+        `<button type="button" class="ghost-button" data-decrypto-num="${n}" ${decryptoGuess.includes(n) ? 'disabled' : ''}>${n}</button>`).join('')}
+      </div>
+      <button id="decryptoClear" class="ghost-button" type="button">Limpar</button>
+      <button id="decryptoSendGuess" class="primary-button big" type="button" ${decryptoGuess.length === 3 ? '' : 'disabled'}>Enviar chute</button>`;
+    els.gameContent.querySelectorAll('[data-decrypto-num]').forEach((b) =>
+      b.addEventListener('click', () => {
+        if (decryptoGuess.length < 3) decryptoGuess.push(Number(b.dataset.decryptoNum));
+        renderDecryptoPanel(g);
+      }));
+    document.querySelector('#decryptoClear').addEventListener('click', () => {
+      decryptoGuess = []; renderDecryptoPanel(g);
+    });
+    document.querySelector('#decryptoSendGuess').addEventListener('click', () => {
+      send({ type: 'player:decrypto-guess', guess: decryptoGuess });
+      decryptoGuess = [];
+    });
+    return;
+  }
+  els.gameContent.innerHTML = `${head}
+    <p class="quiz-phone-status">${g.phase === 'finished' ? '🏆 Fim de jogo! Olhe para a TV.' : 'Revelação na TV!'}</p>`;
+}
 function renderGamePanel() {
   const g = state?.game;
   if (!g) { els.gameContent.innerHTML = ''; return; }
@@ -787,6 +854,7 @@ function renderGamePanel() {
   if (g.id === 'cartas') { renderCartasPanel(g); return; }
   if (g.id === 'ludo') { renderLudoPanel(g); return; }
   if (g.id === 'telefone') { renderTelefonePanel(g); return; }
+  if (g.id === 'decrypto') { renderDecryptoPanel(g); return; }
   if (g.id !== 'quiz') { els.gameContent.innerHTML = ''; return; }
   if (g.index !== quizQuestionIndex) { quizQuestionIndex = g.index; quizChoice = null; }
   const symbols = ['▲', '●', '■', '◆'];
