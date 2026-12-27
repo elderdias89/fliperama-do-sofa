@@ -209,7 +209,7 @@ function renderDevaneioPanel(g) {
   }
   delete els.gameContent.dataset.devaneioClue;
   if (g.phase === 'decoy') {
-    if (isStoryteller || g.myCard !== null) {
+    if (isStoryteller || (g.myCards || []).length >= (g.playerCount === 3 ? 2 : 1)) {
       els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">“${g.clue}”</p>
         <p class="hint center">${g.playedCount} de ${g.playerCount} cartas na mesa. Aguardando a turma…</p>`;
       return;
@@ -238,13 +238,13 @@ function renderDevaneioPanel(g) {
     els.gameContent.innerHTML = `${head}
       <p class="quiz-phone-status">Qual é a carta de ${nameOf(g.storytellerId)}?</p>
       <div class="dream-hand">${g.table.map((card) => `
-        <button type="button" data-dream-vote="${card}" class="${card === g.myCard ? 'own-card' : ''}">
+        <button type="button" data-dream-vote="${card}" class="${(g.myCards || []).includes(card) ? 'own-card' : ''}">
           <img src="${window.DEVANEIO_CARDS[card]}" alt=""></button>`).join('')}</div>
       <p class="hint center">Toque para ver maior. Sua carta está apagada — não vale votar nela.</p>`;
     els.gameContent.querySelectorAll('[data-dream-vote]').forEach((b) =>
       b.addEventListener('click', () => {
         const card = Number(b.dataset.dreamVote);
-        openCardZoom(card, card === g.myCard ? null : 'Votar nessa carta', () => {
+        openCardZoom(card, (g.myCards || []).includes(card) ? null : 'Votar nessa carta', () => {
           navigator.vibrate?.(30);
           send({ type: 'player:devaneio-vote', card });
         });

@@ -307,13 +307,14 @@ function publicGame(room, playerId = null) {
       id: 'devaneio', phase: g.phase, round: g.round, totalRounds: g.totalRounds,
       storytellerId: g.storytellerId, clue: g.clue,
       hand: playerId ? (g.hands.get(playerId) || []) : [],
-      myCard: playerId ? (g.played.get(playerId) ?? null) : null,
+      myCards: playerId ? (g.played.get(playerId) || []) : [],
+      myCard: playerId ? ((g.played.get(playerId) || [])[0] ?? null) : null,
       myVote: playerId ? (g.votes.get(playerId) ?? null) : null,
       table: g.phase === 'vote' || g.phase === 'reveal' ? g.table : [],
       playedCount: g.played.size, voteCount: g.votes.size,
       playerCount: g.playerIds.length,
-      correctCard: g.phase === 'reveal' ? g.played.get(g.storytellerId) : null,
-      owners: g.phase === 'reveal' ? Object.fromEntries([...g.played.entries()].map(([pid, card]) => [card, pid])) : {},
+      correctCard: g.phase === 'reveal' ? (g.played.get(g.storytellerId) || [])[0] : null,
+      owners: g.phase === 'reveal' ? Object.fromEntries([...g.played.entries()].flatMap(([pid, cards]) => cards.map((card) => [card, pid]))) : {},
       votes: g.phase === 'reveal' ? Object.fromEntries(g.votes) : {},
       scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score }))
         .sort((a, b) => b.score - a.score),
@@ -322,11 +323,17 @@ function publicGame(room, playerId = null) {
   }
   return { id: g.id, phase: g.phase };
 }
+function devaneioDecoysNeeded(g) { return g.playerIds.length === 3 ? 2 : 1; }
+function devaneioTableReady(g) {
+  return g.playerIds.every((pid) => pid === g.storytellerId
+    ? (g.played.get(pid) || []).length >= 1
+    : (g.played.get(pid) || []).length >= devaneioDecoysNeeded(g));
+}
 function devaneioDraw(room) {
   const g = room.game;
   for (const pid of g.playerIds) {
     const hand = g.hands.get(pid);
-    while (hand.length < 6 && g.deck.length) hand.push(g.deck.pop());
+    while (hand.length < (g.playerIds.length === 3 ? 7 : 6) && g.deck.length) hand.push(g.deck.pop());
   }
 }
 function devaneioRound(room) {
@@ -558,7 +565,7 @@ function startTelefone(room) {
   room.game = {
     id: 'telefone', phase: 'playing', round: 1,
     playerIds: players.map((p) => p.id),
-    step: 0, totalSteps: players.length,
+    step: 0, totalSteps: players.length % 2 === 0 ? players.length : players.length - 1,
     chains: players.map((p, i) => ({
       ownerId: p.id,
       entries: [{ type: 'prompt', authorId: null, text: prompts[i % prompts.length] }],
@@ -735,7 +742,7 @@ function startCartas(room) {
   const deck = buildCardDeck();
   const hands = new Map(players.map((p) => [p.id, deck.splice(0, 7)]));
   let first = deck.pop();
-  while (first.color === 'preto') { deck.unshift(first); first = deck.pop(); }
+  while (first.value === '+4') { deck.unshift(first); first = deck.pop(); }
   room.game = {
     id: 'cartas', phase: 'playing', round: 1,
     playerIds: players.map((p) => p.id), hands, deck, discard: [first],
@@ -744,6 +751,13 @@ function startCartas(room) {
     lastPoints: {}, timer: null, endsAt: null,
   };
   room.mode = 'game';
+  const g = room.game;
+  if (first.value === 'pular') cartasAdvance(g, 1);
+  else if (first.value === 'inverter') { g.direction = -1; cartasAdvance(g, 1); }
+  else if (first.value === '+2') { cartasDraw(room, g.playerIds[0], 2); cartasAdvance(g, 1); }
+  else if (first.value === 'curinga') g.currentColor = CARD_COLORS[Math.floor(Math.random() * 4)];
+  if (first.value !== 'curinga' && first.color !== 'preto') g.currentColor = first.color;
+  g.lastAction = `Primeira carta: ${first.value}`;
   broadcast(room);
   return true;
 }
@@ -755,7 +769,9 @@ function cartasPlay(room, playerId, cardIndex, chosenColor) {
   const card = hand?.[cardIndex];
   if (!card) return;
   const top = g.discard[g.discard.length - 1];
-  const playable = card.color === 'preto' || card.color === g.currentColor || card.value === top.value;
+  const playable = card.value === '+4'
+    ? !hand.some((c) => c.color === g.currentColor)
+    : card.color === 'preto' || card.color === g.currentColor || card.value === top.value;
   if (!playable) return;
   g.drewThisTurn = false;
   hand.splice(cardIndex, 1);
@@ -857,7 +873,7 @@ function startDevaneio(room) {
     id: 'devaneio', phase: 'clue', round: 1,
     totalRounds: 99,
     playerIds: players.map((p) => p.id),
-    hands: new Map(players.map((p) => [p.id, deck.splice(0, 6)])),
+    hands: new Map(players.map((p) => [p.id, deck.splice(0, players.length === 3 ? 7 : 6)])),
     deck, scores: new Map(players.map((p) => [p.id, 0])),
     storytellerId: null, clue: '', played: new Map(), votes: new Map(),
     table: [], lastPoints: {}, timer: null,
@@ -869,7 +885,7 @@ function startDevaneio(room) {
 function devaneioReveal(room) {
   const g = room.game;
   if (!g || g.id !== 'devaneio') return;
-  const correct = g.played.get(g.storytellerId);
+  const correct = (g.played.get(g.storytellerId) || [])[0];
   const voters = g.playerIds.filter((pid) => pid !== g.storytellerId);
   const hits = voters.filter((pid) => g.votes.get(pid) === correct).length;
   const add = (pid, pts) => {
@@ -883,7 +899,7 @@ function devaneioReveal(room) {
     voters.filter((pid) => g.votes.get(pid) === correct).forEach((pid) => add(pid, 3));
   }
   for (const [pid, card] of g.votes) {
-    const owner = [...g.played.entries()].find(([, c]) => c === card)?.[0];
+    const owner = [...g.played.entries()].find(([, cards]) => cards.includes(card))?.[0];
     if (owner && owner !== pid && owner !== g.storytellerId) add(owner, 1);
   }
   g.phase = 'reveal';
@@ -1210,25 +1226,25 @@ function scheduleBots(room) {
         if (!hand.length) return;
         const card = hand[Math.floor(Math.random() * hand.length)];
         g.hands.set(bot.id, hand.filter((c) => c !== card));
-        g.played.set(bot.id, card);
+        g.played.set(bot.id, [...(g.played.get(bot.id) || []), card]);
         g.clue = BOT_CLUES[Math.floor(Math.random() * BOT_CLUES.length)];
         g.phase = 'decoy';
         broadcast(room);
       });
-      if (g.phase === 'decoy' && bot.id !== g.storytellerId && !g.played.has(bot.id)) acts.push(() => {
+      if (g.phase === 'decoy' && bot.id !== g.storytellerId && (g.played.get(bot.id) || []).length < devaneioDecoysNeeded(g)) acts.push(() => {
         const hand = g.hands.get(bot.id) || [];
         if (!hand.length) return;
         const card = hand[Math.floor(Math.random() * hand.length)];
         g.hands.set(bot.id, hand.filter((c) => c !== card));
-        g.played.set(bot.id, card);
-        if (g.played.size >= g.playerIds.length) {
-          g.table = shuffled([...g.played.values()]);
+        g.played.set(bot.id, [...(g.played.get(bot.id) || []), card]);
+        if (devaneioTableReady(g)) {
+          g.table = shuffled([...g.played.values()].flat());
           g.phase = 'vote';
         }
         broadcast(room);
       });
       if (g.phase === 'vote' && bot.id !== g.storytellerId && !g.votes.has(bot.id)) acts.push(() => {
-        const options = g.table.filter((c) => c !== g.played.get(bot.id));
+        const options = g.table.filter((c) => !(g.played.get(bot.id) || []).includes(c));
         if (!options.length) return;
         g.votes.set(bot.id, options[Math.floor(Math.random() * options.length)]);
         if (g.votes.size >= g.playerIds.length - 1) devaneioReveal(room);
@@ -1621,7 +1637,7 @@ wss.on('connection', (ws) => {
       if (g?.id === 'devaneio' && g.phase === 'clue' && player.id === g.storytellerId
         && g.hands.get(player.id)?.includes(card)) {
         g.hands.set(player.id, g.hands.get(player.id).filter((c) => c !== card));
-        g.played.set(player.id, card);
+        g.played.set(player.id, [...(g.played.get(player.id) || []), card]);
         g.clue = String(message.clue || '').replace(/[<>]/g, '').trim().slice(0, 60) || '…';
         g.phase = 'decoy';
         broadcast(room);
@@ -1631,12 +1647,12 @@ wss.on('connection', (ws) => {
       const g = room.game;
       const card = Number(message.card);
       if (g?.id === 'devaneio' && g.phase === 'decoy' && player.id !== g.storytellerId
-        && g.playerIds.includes(player.id) && !g.played.has(player.id)
+        && g.playerIds.includes(player.id) && (g.played.get(player.id) || []).length < devaneioDecoysNeeded(g)
         && g.hands.get(player.id)?.includes(card)) {
         g.hands.set(player.id, g.hands.get(player.id).filter((c) => c !== card));
-        g.played.set(player.id, card);
-        if (g.played.size >= g.playerIds.length) {
-          g.table = shuffled([...g.played.values()]);
+        g.played.set(player.id, [...(g.played.get(player.id) || []), card]);
+        if (devaneioTableReady(g)) {
+          g.table = shuffled([...g.played.values()].flat());
           g.phase = 'vote';
         }
         broadcast(room);
@@ -1647,7 +1663,7 @@ wss.on('connection', (ws) => {
       const card = Number(message.card);
       if (g?.id === 'devaneio' && g.phase === 'vote' && player.id !== g.storytellerId
         && g.playerIds.includes(player.id) && !g.votes.has(player.id)
-        && g.table.includes(card) && g.played.get(player.id) !== card) {
+        && g.table.includes(card) && !(g.played.get(player.id) || []).includes(card)) {
         g.votes.set(player.id, card);
         if (g.votes.size >= g.playerIds.length - 1) devaneioReveal(room);
         else broadcast(room);
