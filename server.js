@@ -159,6 +159,7 @@ function devaneioRound(room) {
   broadcast(room);
 }
 const STOP_CLASSIC = ['Nome', 'CEP (cidade, estado ou país)', 'Animal', 'Cor', 'Objeto'];
+const STOP_ALL = [...STOP_CLASSIC, 'FLV (fruta, legume ou verdura)', 'Comida', 'Profissão', 'Marca', 'FNDS (filme, novela, desenho ou série)', 'MSÉ (minha sogra é…)', 'Parte do corpo', 'Carro', 'Pessoa famosa', 'Esporte', 'Instrumento musical', 'Bebida'];
 const STOP_EXTRAS = ['FLV (fruta, legume ou verdura)', 'Comida', 'Profissão', 'Marca',
   'FNDS (filme, novela, desenho ou série)', 'MSÉ (minha sogra é…)', 'Parte do corpo',
   'Carro', 'Pessoa famosa', 'Esporte', 'Instrumento musical', 'Bebida'];
@@ -166,7 +167,7 @@ const STOP_LETTERS = 'ABCDEFGHILMNOPRSTV';
 function stopRound(room) {
   const g = room.game;
   g.letter = STOP_LETTERS[Math.floor(Math.random() * STOP_LETTERS.length)];
-  if (!g.categories.length) g.categories = [...STOP_CLASSIC, ...shuffled(STOP_EXTRAS).slice(0, 3)];
+  if (!g.categories.length) g.categories = [...(room.stopChosen?.length >= 5 ? room.stopChosen : STOP_CLASSIC)];
   g.answers = new Map();
   g.contests = new Map();
   g.stopperId = null;
@@ -442,6 +443,8 @@ function roomState(room, playerId = null) {
     game: publicGame(room, playerId),
     quizConfig: room.quizConfig,
     quizCategories: QUIZ_CATEGORIES,
+    stopCategories: STOP_ALL,
+    stopChosen: room.stopChosen,
     players,
     votes,
     readyCount: players.filter((p) => p.ready && p.connected).length,
@@ -471,6 +474,7 @@ function createRoom(hostSocket) {
     selectedGame: 'quiz',
     game: null,
     quizConfig: { time: 15, count: 10, difficulty: 'misturado', categories: [] },
+    stopChosen: [...STOP_CLASSIC, 'FLV (fruta, legume ou verdura)', 'Comida', 'Profissão'],
     createdAt: Date.now(),
     emptySince: null,
   };
@@ -607,7 +611,14 @@ wss.on('connection', (ws) => {
           broadcast(room);
         }
         else if (room.selectedGame === 'devaneio') startDevaneio(room);
-        else if (room.selectedGame === 'stop') startStop(room);
+        else if (room.selectedGame === 'stop') {
+          room.mode = 'game';
+          room.game = { id: 'stop', phase: 'setup', round: 1, totalRounds: 5,
+            playerIds: [], scores: new Map(), letter: '', categories: [],
+            answers: new Map(), contests: new Map(), stopperId: null,
+            lastPoints: {}, timer: null, endsAt: null };
+          broadcast(room);
+        }
         else if (room.selectedGame === 'kart') { room.mode = 'kart-race'; broadcast(room); }
       }
       if (message.type === 'tv:stop-next') {
@@ -624,6 +635,17 @@ wss.on('connection', (ws) => {
           const top = Math.max(...g.scores.values());
           if (top >= 30 || g.deck.length < g.playerIds.length) { g.phase = 'finished'; broadcast(room); }
           else { g.round += 1; devaneioRound(room); }
+        }
+      }
+      if (message.type === 'tv:stop-config') {
+        if (Array.isArray(message.categories)) {
+          room.stopChosen = message.categories.filter((c) => STOP_ALL.includes(c)).slice(0, 10);
+          broadcast(room);
+        }
+      }
+      if (message.type === 'tv:stop-begin') {
+        if (room.game?.id === 'stop' && room.game.phase === 'setup' && room.stopChosen.length >= 5) {
+          startStop(room);
         }
       }
       if (message.type === 'tv:quiz-begin') {

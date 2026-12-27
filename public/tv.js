@@ -327,6 +327,36 @@ function renderStop(g) {
       <b>${row.score}</b>
     </div>`).join('');
   let body = '';
+  if (g.phase === 'setup') {
+    const chosen = state.stopChosen || [];
+    const chip = (label, active) =>
+      `<button type="button" class="cfg-chip big ${active ? 'active' : ''}" data-stop-cat="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+    els.gameStage.innerHTML = `
+      <div class="quiz-wrap">
+        <p class="quiz-eyebrow">Stop Relâmpago</p>
+        <h2 class="quiz-final">Quais temas?</h2>
+        <div class="cfg-row center">${(state.stopCategories || []).map((c) => chip(c, chosen.includes(c))).join('')}</div>
+        <p class="devaneio-hint">${chosen.length} tema(s) escolhido(s)${chosen.length < 5 ? ' — escolha pelo menos 5' : ''}</p>
+        <div class="quiz-actions">
+          <button class="primary-button" data-game-action="begin" type="button" ${chosen.length < 5 ? 'disabled' : ''}>▶ Começar o Stop</button>
+          <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button>
+        </div>
+      </div>`;
+    els.gameStage.querySelectorAll('[data-stop-cat]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const cats = chosen.includes(b.dataset.stopCat)
+          ? chosen.filter((c) => c !== b.dataset.stopCat)
+          : [...chosen, b.dataset.stopCat];
+        send({ type: 'tv:stop-config', categories: cats });
+      }));
+    els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (button.dataset.gameAction === 'begin') send({ type: 'tv:stop-begin' });
+        else send({ type: 'tv:end-game' });
+      });
+    });
+    return;
+  }
   if (g.phase === 'finished') {
     body = `<h2 class="quiz-final">⚡ ${escapeHtml(nameOf(g.scores[0]?.playerId))} foi o mais rápido!</h2>
       <div class="quiz-scores final">${scoreboard}</div>

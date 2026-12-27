@@ -218,6 +218,12 @@ function renderStopPanel(g) {
   const myScore = g.scores.find((row) => row.playerId === playerId)?.score || 0;
   const head = `<h2 class="game-title">⚡ Stop Relâmpago</h2>
     <p class="hint center">Rodada ${g.round} de ${g.totalRounds} · letra <strong style="font-size:26px;color:#fbbf24">${g.letter}</strong> · seus pontos: <strong>${myScore}</strong></p>`;
+  if (g.phase === 'setup') {
+    els.gameContent.innerHTML = `<h2 class="game-title">⚡ Stop Relâmpago</h2>
+      <p class="quiz-phone-status">O anfitrião está escolhendo os temas…</p>
+      <p class="hint center">Prepare os dedos!</p>`;
+    return;
+  }
   if (g.phase === 'finished') {
     const place = g.scores.findIndex((row) => row.playerId === playerId) + 1;
     els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">${place === 1 ? '🏆 Você foi o mais rápido!' : `Você ficou em ${place}º`}</p>`;
