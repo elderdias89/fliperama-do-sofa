@@ -646,3 +646,7 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .pawn-choice{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:14px 0}
 .pawn-choice button{width:76px;height:76px;border-radius:50%;border:5px solid #fff;color:#fff;font-size:24px;font-weight:900;cursor:pointer}
 .pawn-choice button:disabled{opacity:.3;cursor:default}
+.telefone-album{display:flex;gap:16px;justify-content:center;align-items:flex-start;flex-wrap:wrap;margin:14px 0}
+.telefone-entry{background:rgba(255,255,255,.07);border-radius:16px;padding:12px;max-width:340px}
+.telefone-canvas{background:#f8fafc;border-radius:12px;width:300px;height:auto}
+.telefone-text{font-size:24px;font-weight:800;color:#fbbf24;margin:10px 0}

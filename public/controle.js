@@ -668,6 +668,111 @@ function renderLudoPanel(g) {
       send({ type: 'player:ludo-move', pawn: Number(b.dataset.ludoPawn) });
     }));
 }
+let telefoneStepSeen = -1;
+let telefoneStrokes = [];
+function renderTelefonePanel(g) {
+  const head = `<h2 class="game-title">📞 Telefone Desenhado</h2>
+    <p class="hint center">Passo ${Math.min(g.step + 1, g.totalSteps)} de ${g.totalSteps} · ${g.submittedCount} de ${g.playerCount} enviaram</p>`;
+  if (g.phase !== 'playing') {
+    els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">📞 Olhe para a TV: o álbum vai abrir!</p>`;
+    return;
+  }
+  if (g.done || !g.myTask) {
+    els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">✓ Enviado! Esperando os outros…</p>`;
+    return;
+  }
+  if (g.myTask === 'describe') {
+    if (els.gameContent.dataset.telefoneDescribe === String(g.step)
+      && document.querySelector('#telefoneText')) return;
+    els.gameContent.dataset.telefoneDescribe = String(g.step);
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">O que é isso?</p>
+      <canvas id="telefoneView" class="draw-canvas" width="900" height="620"></canvas>
+      <input id="telefoneText" class="clue-input" maxlength="80" placeholder="Descreva o desenho…" autocomplete="off">
+      <button id="telefoneSend" class="primary-button big" type="button">Enviar descrição</button>`;
+    const canvas = document.querySelector('#telefoneView');
+    const ctx = canvas.getContext('2d');
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 11;
+    for (const stroke of g.myDrawing || []) {
+      ctx.strokeStyle = stroke.color;
+      ctx.beginPath();
+      stroke.points.forEach((pt, i) => {
+        const x = pt.x * canvas.width; const y = pt.y * canvas.height;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+    document.querySelector('#telefoneSend').addEventListener('click', () => {
+      const text = document.querySelector('#telefoneText').value.trim();
+      if (text) send({ type: 'player:telefone-text', text });
+    });
+    return;
+  }
+  if (telefoneStepSeen !== g.step) {
+    telefoneStepSeen = g.step;
+    telefoneStrokes = [];
+    delete els.gameContent.dataset.telefoneDraw;
+  }
+  if (els.gameContent.dataset.telefoneDraw === String(g.step)) return;
+  els.gameContent.dataset.telefoneDraw = String(g.step);
+  const colors = ['#1e293b', '#ef4444', '#f97316', '#facc15', '#22c55e', '#38bdf8', '#7c3aed', '#ec4899'];
+  els.gameContent.innerHTML = `${head}
+    <p class="quiz-phone-status">Desenhe: <strong>${g.myPrompt}</strong></p>
+    <canvas id="telefoneCanvas" class="draw-canvas" width="900" height="620"></canvas>
+    <div class="draw-tools">
+      ${colors.map((c, i) => `<button type="button" class="draw-color ${i === 0 ? 'active' : ''}" data-tel-color="${c}" style="background:${c}" aria-label="cor"></button>`).join('')}
+      <button type="button" class="ghost-button" id="telefoneUndo">Desfazer</button>
+      <button type="button" class="ghost-button" id="telefoneClear">Limpar</button>
+    </div>
+    <button id="telefoneDrawSend" class="primary-button big" type="button">Enviar desenho</button>`;
+  const canvas = document.querySelector('#telefoneCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 11;
+  let color = colors[0];
+  const redraw = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const stroke of telefoneStrokes) {
+      ctx.strokeStyle = stroke.color;
+      ctx.beginPath();
+      stroke.points.forEach((pt, i) => {
+        const x = pt.x * canvas.width; const y = pt.y * canvas.height;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+  };
+  let drawing = false; let current = null;
+  const pos = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)) };
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    drawing = true; canvas.setPointerCapture(e.pointerId);
+    current = { color, points: [pos(e)] };
+    telefoneStrokes.push(current);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drawing || !current) return;
+    current.points.push(pos(e));
+    redraw();
+  });
+  const stopDraw = () => { drawing = false; current = null; };
+  canvas.addEventListener('pointerup', stopDraw);
+  canvas.addEventListener('pointercancel', stopDraw);
+  els.gameContent.querySelectorAll('[data-tel-color]').forEach((b) =>
+    b.addEventListener('click', () => {
+      color = b.dataset.telColor;
+      els.gameContent.querySelectorAll('[data-tel-color]').forEach((x) =>
+        x.classList.toggle('active', x === b));
+    }));
+  document.querySelector('#telefoneUndo').addEventListener('click', () => { telefoneStrokes.pop(); redraw(); });
+  document.querySelector('#telefoneClear').addEventListener('click', () => { telefoneStrokes = []; redraw(); });
+  document.querySelector('#telefoneDrawSend').addEventListener('click', () => {
+    navigator.vibrate?.(30);
+    send({ type: 'player:telefone-drawing', strokes: telefoneStrokes });
+  });
+}
 function renderGamePanel() {
   const g = state?.game;
   if (!g) { els.gameContent.innerHTML = ''; return; }
@@ -678,6 +783,7 @@ function renderGamePanel() {
   if (g.id === 'velha') { renderVelhaPanel(g); return; }
   if (g.id === 'cartas') { renderCartasPanel(g); return; }
   if (g.id === 'ludo') { renderLudoPanel(g); return; }
+  if (g.id === 'telefone') { renderTelefonePanel(g); return; }
   if (g.id !== 'quiz') { els.gameContent.innerHTML = ''; return; }
   if (g.index !== quizQuestionIndex) { quizQuestionIndex = g.index; quizChoice = null; }
   const symbols = ['▲', '●', '■', '◆'];

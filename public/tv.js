@@ -78,7 +78,7 @@ function renderState(nextState) {
   els.roomCode.textContent = state.code;
   els.connectedCount.textContent = state.connectedCount;
   els.readyCount.textContent = state.readyCount;
-  const playable = ['quiz', 'kart', 'devaneio', 'stop', 'desenha', 'impostor', 'velha', 'cartas', 'ludo'].includes(state.selectedGame);
+  const playable = ['quiz', 'kart', 'devaneio', 'stop', 'desenha', 'impostor', 'velha', 'cartas', 'ludo', 'telefone'].includes(state.selectedGame);
   els.playButton.classList.toggle('hidden', !(playable && state.mode === 'lobby'));
   const selectedName = state.games.find((g) => g.id === state.selectedGame)?.name || '';
   els.playButton.textContent = `▶ Jogar ${selectedName}`;
@@ -159,6 +159,7 @@ function renderGameStage() {
   if (g.id === 'velha') { renderVelha(g); return; }
   if (g.id === 'cartas') { renderCartas(g); return; }
   if (g.id === 'ludo') { renderLudo(g); return; }
+  if (g.id === 'telefone') { renderTelefone(g); return; }
   if (g.id !== 'quiz') return;
   const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
   const avatarOf = (id) => {
@@ -727,6 +728,64 @@ function renderLudo(g) {
   els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
     button.addEventListener('click', () => {
       if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else send({ type: 'tv:end-game' });
+    });
+  });
+}
+
+function renderTelefone(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  let body = '';
+  if (g.phase === 'playing') {
+    body = `<h2 class="devaneio-title">📞 Passo ${g.step + 1} de ${g.totalSteps}</h2>
+      <p class="devaneio-hint">${g.submittedCount} de ${g.playerCount} já enviaram — ${g.step % 2 === 0 ? 'desenhando…' : 'descrevendo…'}</p>
+      <div class="impostor-grid">${state.players.filter((p) => !p.bot || true).slice(0, g.playerCount).map((p) => `
+        <div class="impostor-card"><img src="${window.MONSTER_AVATARS[p.avatar] || ''}" alt="">
+        <strong>${escapeHtml(p.name)}</strong></div>`).join('')}</div>`;
+  } else {
+    const chain = g.chains[g.revealChain];
+    const entries = chain ? chain.entries : [];
+    body = `<h2 class="devaneio-title">📞 Álbum de ${escapeHtml(nameOf(chain?.ownerId))}</h2>
+      <div class="telefone-album">
+        ${entries.map((entry, i) => `
+          <div class="telefone-entry">
+            <p class="hint">${i === 0 ? 'Frase inicial' : `${entry.type === 'drawing' ? 'Desenho' : 'Descrição'} de ${escapeHtml(nameOf(entry.authorId))}`}</p>
+            ${entry.type === 'drawing'
+              ? `<canvas class="telefone-canvas" width="900" height="620" data-strokes='${JSON.stringify(entry.strokes).replace(/'/g, '&#39;')}'></canvas>`
+              : `<p class="telefone-text">“${escapeHtml(entry.text)}”</p>`}
+          </div>`).join('')}
+      </div>
+      ${g.phase === 'reveal'
+        ? '<div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">Continuar ▶</button></div>'
+        : `<div class="quiz-actions">
+            <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>
+            <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button></div>`}`;
+  }
+  els.gameStage.innerHTML = `
+    <div class="quiz-wrap">
+      <p class="quiz-eyebrow">Telefone Desenhado</p>
+      ${body}
+      <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
+    </div>`;
+  els.gameStage.querySelectorAll('.telefone-canvas').forEach((canvas) => {
+    const ctx = canvas.getContext('2d');
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 11;
+    let strokes = [];
+    try { strokes = JSON.parse(canvas.dataset.strokes); } catch { strokes = []; }
+    for (const stroke of strokes) {
+      ctx.strokeStyle = stroke.color;
+      ctx.beginPath();
+      stroke.points.forEach((pt, i) => {
+        const x = pt.x * canvas.width; const y = pt.y * canvas.height;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+  });
+  els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else if (button.dataset.gameAction === 'next') send({ type: 'tv:telefone-next' });
       else send({ type: 'tv:end-game' });
     });
   });

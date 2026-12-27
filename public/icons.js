@@ -26,6 +26,8 @@
     ludo: wrap('<rect x="10" y="10" width="44" height="44" rx="10"/><circle cx="22" cy="22" r="4" fill="currentColor" stroke="none"/><circle cx="42" cy="22" r="4" fill="currentColor" stroke="none"/><circle cx="32" cy="32" r="4" fill="currentColor" stroke="none"/><circle cx="22" cy="42" r="4" fill="currentColor" stroke="none"/><circle cx="42" cy="42" r="4" fill="currentColor" stroke="none"/>'),
     // Lua do Devaneio
     devaneio: wrap('<path d="M44 8a26 26 0 1 0 12 36A21 21 0 0 1 44 8Z"/><path d="M50 14l1.6 4.4L56 20l-4.4 1.6L50 26l-1.6-4.4L44 20l4.4-1.6Z"/>'),
+    // Telefone com lápis
+    telefone: wrap('<path d="M14 10h10l4 14-6 5a34 34 0 0 0 13 13l5-6 14 4v10a6 6 0 0 1-6 6A52 52 0 0 1 8 16a6 6 0 0 1 6-6Z"/>'),
     // Jogo da velha
     velha: wrap('<path d="M24 8v48M40 8v48M8 24h48M8 40h48"/><path d="M12 12l8 8M20 12l-8 8"/><circle cx="48" cy="48" r="6"/>'),
   };

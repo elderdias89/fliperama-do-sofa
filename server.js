@@ -30,12 +30,13 @@ const GAMES = [
   { id: 'cartas', name: 'Cartas Coloridas' },
   { id: 'velha', name: 'Jogo da Velha' },
   { id: 'devaneio', name: 'Devaneio' },
+  { id: 'telefone', name: 'Telefone Desenhado' },
   { id: 'kart', name: 'Kart do Sofá' },
   { id: 'arena', name: 'Arena Explosiva' },
   { id: 'golfe', name: 'Mini Golfe' },
   { id: 'boliche', name: 'Boliche do Sofá' },
 ];
-const SIMPLE_GAMES = ['quiz', 'stop', 'desenha', 'impostor', 'cartas', 'velha', 'devaneio'];
+const SIMPLE_GAMES = ['quiz', 'stop', 'desenha', 'impostor', 'cartas', 'velha', 'devaneio', 'telefone'];
 const QUIZ_BANK = [
   ['Geografia','Qual é a capital da Austrália?','Camberra',['Sydney','Melbourne','Perth'],'dificil'],
   ['Geografia','Qual rio passa pela cidade de Paris?','Sena',['Tamisa','Danúbio','Reno'],'medio'],
@@ -133,6 +134,25 @@ function publicGame(room, playerId = null) {
         .reduce((acc, key) => { acc[key] = (acc[key] || 0) + 1; return acc; }, {}),
       scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score }))
         .sort((a, b) => b.score - a.score),
+      lastPoints: g.lastPoints,
+    };
+  }
+  if (g.id === 'telefone') {
+    const myChain = playerId ? telefoneChainFor(g, playerId) : null;
+    const last = myChain ? myChain.entries[myChain.entries.length - 1] : null;
+    return {
+      id: 'telefone', phase: g.phase, step: g.step, totalSteps: g.totalSteps,
+      submittedCount: g.submitted.size, playerCount: g.playerIds.length,
+      myTask: g.phase === 'playing' && playerId && !g.submitted.has(playerId)
+        ? (last?.type === 'drawing' ? 'describe' : 'draw') : null,
+      myPrompt: g.phase === 'playing' && last?.type !== 'drawing' ? (last?.text || null) : null,
+      myDrawing: g.phase === 'playing' && last?.type === 'drawing' ? last.strokes : null,
+      done: playerId ? g.submitted.has(playerId) : false,
+      chains: g.phase === 'reveal' || g.phase === 'finished'
+        ? g.chains.map((c) => ({ ownerId: c.ownerId, entries: c.entries.slice(0, g.revealStep + 1) }))
+        : [],
+      revealChain: g.revealChain, revealStep: g.revealStep,
+      scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score })),
       lastPoints: g.lastPoints,
     };
   }
@@ -444,6 +464,55 @@ const LUDO_SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 function ludoGlobal(playerIndex, pos) {
   if (pos < 0 || pos > 50) return null;
   return (LUDO_STARTS[playerIndex] + pos) % 52;
+}
+const TELEFONE_PROMPTS = ['um gato de óculos de sol', 'um robô tomando café', 'uma casa em cima de uma árvore',
+'um peixe andando de bicicleta', 'um dinossauro no dentista', 'uma pizza com asas', 'um fantasma com medo do escuro',
+'um pinguim na praia', 'uma girafa de cachecol', 'um astronauta plantando flores', 'um cachorro dirigindo um ônibus',
+'uma tartaruga correndo uma maratona', 'um castelo feito de sorvete', 'um polvo tocando bateria',
+'uma abelha gigante abraçando uma flor', 'um pirata procurando o controle remoto'];
+function startTelefone(room) {
+  const players = [...room.players.values()].filter((p) => p.connected);
+  if (players.length < 3) return false;
+  clearTimeout(room.game?.timer);
+  const prompts = shuffled(TELEFONE_PROMPTS);
+  room.game = {
+    id: 'telefone', phase: 'playing', round: 1,
+    playerIds: players.map((p) => p.id),
+    step: 0, totalSteps: players.length,
+    chains: players.map((p, i) => ({
+      ownerId: p.id,
+      entries: [{ type: 'prompt', authorId: null, text: prompts[i % prompts.length] }],
+    })),
+    submitted: new Set(), revealChain: 0, revealStep: 0,
+    scores: new Map(players.map((p) => [p.id, 0])), lastPoints: {},
+    timer: null, endsAt: null,
+  };
+  room.mode = 'game';
+  broadcast(room);
+  return true;
+}
+function telefoneChainFor(g, playerId) {
+  const idx = g.playerIds.indexOf(playerId);
+  if (idx < 0) return null;
+  return g.chains[(idx - g.step + g.playerIds.length) % g.playerIds.length];
+}
+function telefoneSubmit(room, playerId, entry) {
+  const g = room.game;
+  if (!g || g.id !== 'telefone' || g.phase !== 'playing' || g.submitted.has(playerId)) return;
+  const chain = telefoneChainFor(g, playerId);
+  if (!chain) return;
+  chain.entries.push({ ...entry, authorId: playerId });
+  g.submitted.add(playerId);
+  if (g.submitted.size >= g.playerIds.length) {
+    g.step += 1;
+    g.submitted = new Set();
+    if (g.step >= g.totalSteps) {
+      g.phase = 'reveal';
+      g.revealChain = 0;
+      g.revealStep = 0;
+    }
+  }
+  broadcast(room);
 }
 function startLudo(room) {
   const players = [...room.players.values()].filter((p) => p.connected);
@@ -867,6 +936,28 @@ function scheduleBots(room) {
   const bots = [...room.players.values()].filter((p) => p.bot && p.connected);
   if (!bots.length) return;
   const acts = [];
+  if (g.id === 'telefone' && g.phase === 'playing') {
+    for (const bot of bots) {
+      if (!g.submitted.has(bot.id)) acts.push(() => {
+        if (g.phase !== 'playing' || g.submitted.has(bot.id)) return;
+        const chain = telefoneChainFor(g, bot.id);
+        const last = chain?.entries[chain.entries.length - 1];
+        if (last?.type === 'drawing') {
+          const guesses = ['um bicho estranho', 'uma casa maluca', 'alguém comemorando', 'um monstro simpático', 'uma festa confusa'];
+          telefoneSubmit(room, bot.id, { type: 'text', text: guesses[Math.floor(Math.random() * guesses.length)] });
+        } else {
+          const strokes = [];
+          for (let k = 0; k < 6; k += 1) {
+            const pts = [];
+            let x = 0.2 + Math.random() * 0.6; let y = 0.2 + Math.random() * 0.6;
+            for (let i = 0; i < 14; i += 1) { pts.push({ x, y }); x += (Math.random() - 0.5) * 0.16; y += (Math.random() - 0.5) * 0.16; }
+            strokes.push({ color: bot.color, points: pts });
+          }
+          telefoneSubmit(room, bot.id, { type: 'drawing', strokes });
+        }
+      });
+    }
+  }
   if (g.id === 'ludo') {
     for (const bot of bots) {
       if (g.playerIds[g.turnIndex] === bot.id && g.phase === 'roll') acts.push(() => {
@@ -1232,6 +1323,7 @@ wss.on('connection', (ws) => {
         else if (room.selectedGame === 'velha') startVelha(room);
         else if (room.selectedGame === 'cartas') startCartas(room);
         else if (room.selectedGame === 'ludo') startLudo(room);
+        else if (room.selectedGame === 'telefone') startTelefone(room);
         else if (room.selectedGame === 'stop') {
           room.mode = 'game';
           room.game = { id: 'stop', phase: 'setup', round: 1, totalRounds: 5,
@@ -1241,6 +1333,16 @@ wss.on('connection', (ws) => {
           broadcast(room);
         }
         else if (room.selectedGame === 'kart') { room.mode = 'kart-race'; broadcast(room); }
+      }
+      if (message.type === 'tv:telefone-next') {
+        const g = room.game;
+        if (g?.id === 'telefone' && g.phase === 'reveal') {
+          const chain = g.chains[g.revealChain];
+          if (g.revealStep < chain.entries.length - 1) g.revealStep += 1;
+          else if (g.revealChain < g.chains.length - 1) { g.revealChain += 1; g.revealStep = 0; }
+          else g.phase = 'finished';
+          broadcast(room);
+        }
       }
       if (message.type === 'tv:velha-next') {
         const g = room.game;
@@ -1369,6 +1471,20 @@ wss.on('connection', (ws) => {
       }
     }
 
+    if (message.type === 'player:telefone-text') {
+      const text = String(message.text || '').replace(/[<>]/g, '').trim().slice(0, 80);
+      if (text) telefoneSubmit(room, player.id, { type: 'text', text });
+    }
+    if (message.type === 'player:telefone-drawing') {
+      const strokes = (Array.isArray(message.strokes) ? message.strokes : []).slice(0, 120).map((stroke) => ({
+        color: COLORS.includes(stroke?.color) || /^#[0-9a-f]{6}$/i.test(stroke?.color || '') ? stroke.color : '#1e293b',
+        points: (Array.isArray(stroke?.points) ? stroke.points : []).slice(0, 400).map((pt) => ({
+          x: Math.max(0, Math.min(1, Number(pt?.x) || 0)),
+          y: Math.max(0, Math.min(1, Number(pt?.y) || 0)),
+        })),
+      })).filter((stroke) => stroke.points.length > 1);
+      telefoneSubmit(room, player.id, { type: 'drawing', strokes });
+    }
     if (message.type === 'player:ludo-roll') ludoRoll(room, player.id);
     if (message.type === 'player:ludo-move') ludoMove(room, player.id, Number(message.pawn));
     if (message.type === 'player:cartas-play') {
