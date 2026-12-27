@@ -10,8 +10,8 @@
     arena: wrap('<circle cx="30" cy="40" r="17"/><path d="M40 26c2-6 7-9 13-9"/><path d="M53 10l2 5M58 15l-5 2M50 14l4 3"/><circle cx="24" cy="34" r="2.5" fill="currentColor" stroke="none"/>'),
     // Bandeira no buraco
     golfe: wrap('<path d="M24 8v40"/><path d="M24 10l22 7-22 7" fill="currentColor" stroke="none"/><ellipse cx="32" cy="53" rx="18" ry="5"/><circle cx="45" cy="49" r="4" fill="currentColor" stroke="none"/>'),
-    // Pino e bola
-    boliche: wrap('<path d="M24 8c4 6 5 10 3 15-1.4 3.5-1 7 1 10 2.4 3.6 3 8 2 13H18c-1-5-.4-9.4 2-13 2-3 2.4-6.5 1-10-2-5-1-9 3-15Z"/><path d="M19 24h10"/><circle cx="45" cy="46" r="11"/><circle cx="41" cy="42" r="1.8" fill="currentColor" stroke="none"/><circle cx="47" cy="41" r="1.8" fill="currentColor" stroke="none"/><circle cx="44" cy="47" r="1.8" fill="currentColor" stroke="none"/>'),
+    // Três pinos e bola
+    boliche: wrap('<g transform="translate(15 26) scale(1.25)"><path d="M0-16c3 4.5 3.8 7.5 2.3 11.2-1 2.6-.8 5.2.7 7.5C4.8 5.4 5.3 8.8 4.6 12.6H-4.6C-5.3 8.8-4.8 5.4-3 2.7c1.5-2.3 1.7-4.9.7-7.5C-3.8-8.5-3-11.5 0-16Z"/><path d="M-3.4-4h6.8"/></g><g transform="translate(31 21) scale(1.45)"><path d="M0-16c3 4.5 3.8 7.5 2.3 11.2-1 2.6-.8 5.2.7 7.5C4.8 5.4 5.3 8.8 4.6 12.6H-4.6C-5.3 8.8-4.8 5.4-3 2.7c1.5-2.3 1.7-4.9.7-7.5C-3.8-8.5-3-11.5 0-16Z"/><path d="M-3.4-4h6.8"/></g><g transform="translate(23 43) scale(1.35)"><path d="M0-16c3 4.5 3.8 7.5 2.3 11.2-1 2.6-.8 5.2.7 7.5C4.8 5.4 5.3 8.8 4.6 12.6H-4.6C-5.3 8.8-4.8 5.4-3 2.7c1.5-2.3 1.7-4.9.7-7.5C-3.8-8.5-3-11.5 0-16Z"/><path d="M-3.4-4h6.8"/></g><circle cx="47" cy="47" r="12"/><circle cx="43" cy="43" r="1.9" fill="currentColor" stroke="none"/><circle cx="49" cy="42" r="1.9" fill="currentColor" stroke="none"/><circle cx="46" cy="48" r="1.9" fill="currentColor" stroke="none"/>'),
     // Lápis desenhando
     desenha: wrap('<path d="M44 8l12 12L26 50l-14 4 4-14Z"/><path d="M38 14l12 12"/><path d="M10 58h44"/>'),
     // Raio do Stop Relâmpago
