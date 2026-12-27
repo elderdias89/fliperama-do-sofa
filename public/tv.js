@@ -33,6 +33,10 @@ const els = {
   btnItem: document.querySelector('#btnItem'),
   btnTurbo: document.querySelector('#btnTurbo'),
   inputCard: document.querySelector('#inputCard'),
+  inputTitle: document.querySelector('#inputTitle'),
+  labStage: document.querySelector('#labStage'),
+  kartStage: document.querySelector('#kartStage'),
+  metricLabel: document.querySelector('#metricLabel'),
   tvMain: document.querySelector('.tv-main'),
 };
 
@@ -96,7 +100,7 @@ function renderState(nextState) {
     els.players.innerHTML = state.players.map((player) => `
       <div class="player ${player.ready ? 'ready' : ''} ${player.connected ? '' : 'offline'}">
         <div class="face" style="border-color:${player.color}"><img src="${window.MONSTER_AVATARS[player.avatar] || window.MONSTER_AVATARS['monstro-azul']}" alt=""><span class="face-symbol" style="background:${player.color}">${escapeHtml(player.symbol)}</span></div>
-        <strong>${escapeHtml(player.name)}${player.host ? ' ★' : ''}</strong>
+        <span class="player-body" style="background:${player.color}"></span><strong>${escapeHtml(player.name)}${player.host ? ' ★' : ''}</strong>
         <span>${player.connected ? (player.latencyMs == null ? 'conectado' : `${player.latencyMs} ms`) : 'reconectando…'}</span>
       </div>`).join('');
   }
@@ -109,21 +113,119 @@ function renderState(nextState) {
     els.wheelSymbol.textContent = active.symbol;
     els.wheelSymbol.style.background = active.color;
     els.latency.textContent = active.latencyMs == null ? '-- ms' : `${active.latencyMs} ms`;
-    renderInput(active.input);
+    renderInput(active.input, active);
   } else {
     els.inputPlayer.textContent = 'Aguardando jogador…';
     els.latency.textContent = '-- ms';
   }
 }
 
-function renderInput(input = { steer: 0, brake: false, item: false, turbo: false }) {
-  const steer = Math.max(-1, Math.min(1, Number(input.steer || 0)));
-  els.wheel.style.transform = `rotate(${steer * 105}deg)`;
-  els.steerNeedle.style.left = `${50 + steer * 46}%`;
-  els.steerValue.textContent = `${Math.round(steer * 100)}%`;
-  els.btnBrake.classList.toggle('active', Boolean(input.brake));
-  els.btnItem.classList.toggle('active', Boolean(input.item));
-  els.btnTurbo.classList.toggle('active', Boolean(input.turbo));
+const LAB_TITLES = {
+  kart: 'Volante do Kart', arena: 'Joystick da Arena', golfe: 'Mira do Mini Golfe',
+  boliche: 'Lançamento do Boliche', desenha: 'Desenha Aí', stop: 'Stop Relâmpago', quiz: 'Botões do Quiz',
+};
+let drawStrokes = [];
+
+function renderInput(input = {}, player = null) {
+  const game = input.game || player?.testGame || 'kart';
+  els.inputTitle.textContent = `Teste · ${LAB_TITLES[game] || 'controle'}`;
+  const isKart = game === 'kart';
+  els.kartStage.classList.toggle('hidden', !isKart);
+  document.querySelector('.steer-meter').classList.toggle('hidden', !isKart);
+  document.querySelector('.input-buttons').classList.toggle('hidden', !isKart);
+  els.labStage.classList.toggle('hidden', isKart);
+
+  if (isKart) {
+    const steer = Math.max(-1, Math.min(1, Number(input.steer || 0)));
+    els.wheel.style.transform = `rotate(${steer * 105}deg)`;
+    els.steerNeedle.style.left = `${50 + steer * 46}%`;
+    els.metricLabel.textContent = 'Direção';
+    els.steerValue.textContent = `${Math.round(steer * 100)}%`;
+    els.btnBrake.classList.toggle('active', Boolean(input.brake));
+    els.btnItem.classList.toggle('active', Boolean(input.item));
+    els.btnTurbo.classList.toggle('active', Boolean(input.turbo));
+    return;
+  }
+
+  const color = player?.color || '#38bdf8';
+  const symbol = escapeHtml(player?.symbol || '?');
+  if (game === 'arena') {
+    const x = 50 + Number(input.joyX || 0) * 38;
+    const y = 50 + Number(input.joyY || 0) * 38;
+    els.labStage.innerHTML = `
+      <div class="lab-arena">
+        ${input.bomb ? '<span class="lab-bomb">💣</span>' : ''}
+        <span class="lab-monster" style="left:${x}%;top:${y}%;background:${color}">${symbol}</span>
+      </div>
+      <div class="input-buttons lab-buttons">
+        <span class="${input.kick ? 'active' : ''}">CHUTAR</span>
+        <span class="${input.bomb ? 'active' : ''}">BOMBA</span>
+      </div>`;
+    els.metricLabel.textContent = 'Joystick';
+    els.steerValue.textContent = `${Math.round(Math.hypot(input.joyX || 0, input.joyY || 0) * 100)}%`;
+  } else if (game === 'golfe') {
+    els.labStage.innerHTML = `
+      <div class="lab-golf">
+        <span class="lab-hole">⛳</span>
+        <i class="lab-arrow" style="transform:translateX(-50%) rotate(${Number(input.aim || 0)}deg)"></i>
+        <span class="lab-ball" style="background:${color}">${symbol}</span>
+        ${input.shot ? `<strong class="lab-shot">Tacada ${Math.round(input.power || 0)}%!</strong>` : ''}
+      </div>
+      <div class="power-meter"><i style="width:${Number(input.power || 0)}%"></i></div>`;
+    els.metricLabel.textContent = 'Mira / força';
+    els.steerValue.textContent = `${Math.round(input.aim || 0)}° · ${Math.round(input.power || 0)}%`;
+  } else if (game === 'boliche') {
+    const x = 50 + Number(input.position || 0) * 30;
+    els.labStage.innerHTML = `
+      <div class="lab-lane">
+        <div class="lab-pins">🎳</div>
+        <span class="lab-bowl-ball" style="left:${x}%;background:${color}">${symbol}</span>
+        ${input.thrown ? `<strong class="lab-shot">Lançamento ${Math.round(input.throwPower || 0)}%!</strong>` : ''}
+      </div>`;
+    els.metricLabel.textContent = 'Efeito / força';
+    els.steerValue.textContent = `${Math.round((input.spin || 0) * 100)}% · ${Math.round(input.throwPower || 0)}%`;
+  } else if (game === 'desenha') {
+    if (!els.labStage.querySelector('#tvDrawCanvas')) {
+      els.labStage.innerHTML = '<canvas id="tvDrawCanvas" class="tv-draw" width="520" height="380"></canvas>';
+      redrawDrawCanvas();
+    }
+    els.metricLabel.textContent = 'Desenho';
+    els.steerValue.textContent = `${drawStrokes.length} traços`;
+  } else if (game === 'stop') {
+    const categories = ['Nome', 'Cidade', 'Animal', 'Comida', 'Objeto'];
+    const words = Array.isArray(input.words) ? input.words : [];
+    els.labStage.innerHTML = `
+      <div class="lab-stop-letter">S</div>
+      <ul class="lab-stop">${categories.map((c, i) =>
+        `<li><span>${c}</span><strong>${escapeHtml(words[i] || '—')}</strong></li>`).join('')}</ul>
+      ${input.stopped ? '<strong class="lab-shot">STOP!</strong>' : ''}`;
+    els.metricLabel.textContent = 'Respostas';
+    els.steerValue.textContent = `${words.filter(Boolean).length}/5`;
+  } else if (game === 'quiz') {
+    const answers = [['▲', '#ef4444'], ['●', '#2563eb'], ['■', '#f59e0b'], ['◆', '#22c55e']];
+    els.labStage.innerHTML = `<div class="lab-quiz">${answers.map(([sym, bg]) =>
+      `<span class="${input.answer === sym ? 'active' : ''}" style="background:${bg}">${sym}</span>`).join('')}</div>`;
+    els.metricLabel.textContent = 'Resposta';
+    els.steerValue.textContent = input.answer || '—';
+  }
+}
+
+function redrawDrawCanvas() {
+  const canvas = document.querySelector('#tvDrawCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 9;
+  for (const stroke of drawStrokes) {
+    ctx.strokeStyle = stroke.color;
+    ctx.beginPath();
+    stroke.points.forEach((point, index) => {
+      const x = point.x * canvas.width;
+      const y = point.y * canvas.height;
+      if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
 }
 
 function connect() {
@@ -151,7 +253,20 @@ function connect() {
         els.wheelSymbol.textContent = player.symbol;
         els.wheelSymbol.style.background = player.color;
       }
-      renderInput(message.input);
+      renderInput(message.input, player);
+    }
+    if (message.type === 'player:draw') {
+      activeInputPlayerId = message.playerId;
+      inputCount += 1;
+      els.inputCount.textContent = inputCount;
+      const player = state?.players.find((p) => p.id === message.playerId);
+      if (player) {
+        els.inputPlayer.textContent = `${player.name} · ${player.symbol}`;
+        renderInput({ game: 'desenha' }, player);
+      }
+      if (message.clear) drawStrokes = [];
+      else if (message.points?.length > 1) drawStrokes.push({ points: message.points, color: message.color });
+      redrawDrawCanvas();
     }
   });
 

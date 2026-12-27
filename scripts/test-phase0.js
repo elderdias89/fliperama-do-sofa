@@ -94,6 +94,23 @@ async function main() {
     assert.equal(input.input.steer, 0.75);
     assert.equal(input.input.turbo, true);
 
+    send(phone, { type: 'player:set-test-game', gameId: 'arena' });
+    const arenaState = await waitFor(tv, (m) => m.type === 'room:state' && m.state.players[0].testGame === 'arena');
+    assert.equal(arenaState.state.players[0].testGame, 'arena');
+    send(phone, { type: 'player:input', game: 'arena', joyX: 0.5, joyY: -0.25, bomb: true, seq: 2 });
+    const arenaInput = await waitFor(tv, (m) => m.type === 'player:input' && m.input.game === 'arena');
+    assert.equal(arenaInput.input.joyX, 0.5);
+    assert.equal(arenaInput.input.bomb, true);
+    send(phone, { type: 'player:input', game: 'quiz', answer: '▲', seq: 3 });
+    const quizInput = await waitFor(tv, (m) => m.type === 'player:input' && m.input.game === 'quiz');
+    assert.equal(quizInput.input.answer, '▲');
+    send(phone, { type: 'player:input', game: 'stop', words: ['Samuel', 'Santos'], stopped: true, seq: 4 });
+    const stopInput = await waitFor(tv, (m) => m.type === 'player:input' && m.input.game === 'stop');
+    assert.deepEqual(stopInput.input.words, ['Samuel', 'Santos']);
+    send(phone, { type: 'player:draw', points: [{ x: 0.1, y: 0.2 }, { x: 0.4, y: 0.5 }], color: '#38bdf8' });
+    const draw = await waitFor(tv, (m) => m.type === 'player:draw');
+    assert.equal(draw.points.length, 2);
+
     send(phone, { type: 'ping', clientTime: 123 });
     const pong = await waitFor(phone, (m) => m.type === 'pong');
     assert.equal(pong.clientTime, 123);
@@ -122,7 +139,7 @@ async function main() {
 
     tv.close();
     phone2.close();
-    console.log('Fase 0 OK: sala, entrada, voto, pronto, input, ping, QR e reconexão.');
+    console.log('Fase 0 OK: sala, entrada, voto, pronto, controles dos jogos, desenho, ping, QR e reconexão.');
   } finally {
     server.kill('SIGTERM');
   }

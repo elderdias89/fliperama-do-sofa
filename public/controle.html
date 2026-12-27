@@ -56,34 +56,84 @@
       <div id="voteList" class="vote-list"></div>
 
       <button id="readyButton" class="ready-button" type="button">Estou pronto</button>
-      <p class="hint center">Quando a TV iniciar o teste, este celular vira o volante.</p>
+      <p class="hint center">Quando a TV iniciar o teste, este celular vira o controle de cada jogo.</p>
     </section>
 
     <section id="testPanel" class="panel hidden test-panel">
       <div class="test-head">
         <div>
-          <p class="eyebrow">Teste de controle</p>
-          <h2>Volante do Kart</h2>
+          <p class="eyebrow">Laboratório de controles</p>
+          <h2 id="testTitle">Volante do Kart</h2>
         </div>
         <strong id="steerLabel">0%</strong>
       </div>
+      <div id="testChips" class="test-chips"></div>
 
-      <div id="phoneWheel" class="phone-wheel"><span id="phoneWheelSymbol">▲</span></div>
-
-      <input id="steerRange" type="range" min="-100" max="100" value="0" aria-label="Direção">
-      <div class="steer-actions">
-        <button id="leftButton" type="button">◀ Esquerda</button>
-        <button id="centerButton" type="button">Centro</button>
-        <button id="rightButton" type="button">Direita ▶</button>
+      <div data-test-section="kart">
+        <div id="phoneWheel" class="phone-wheel"><span id="phoneWheelSymbol">▲</span></div>
+        <input id="steerRange" type="range" min="-100" max="100" value="0" aria-label="Direção">
+        <div class="steer-actions">
+          <button id="leftButton" type="button">◀ Esquerda</button>
+          <button id="centerButton" type="button">Centro</button>
+          <button id="rightButton" type="button">Direita ▶</button>
+        </div>
+        <button id="tiltButton" class="ghost-button wide" type="button">Ativar inclinação do celular</button>
+        <p class="hint center">Vire o celular deitado e incline como um volante. Os botões continuam funcionando.</p>
+        <div class="pedals">
+          <button id="brakeButton" class="brake" type="button">FREIO</button>
+          <button id="itemButton" class="item" type="button">ITEM</button>
+          <button id="turboButton" class="turbo" type="button">TURBO</button>
+        </div>
       </div>
 
-      <button id="tiltButton" class="ghost-button wide" type="button">Ativar inclinação do celular</button>
-      <p class="hint center">Vire o celular deitado e incline como um volante. Os botões continuam funcionando.</p>
+      <div data-test-section="arena" class="hidden">
+        <p class="hint center">Arraste o joystick para andar. O monstrinho na TV acompanha.</p>
+        <div class="arena-controls">
+          <div id="joyPad" class="joy-pad"><i id="joyKnob"></i></div>
+          <div class="arena-buttons">
+            <button id="kickButton" type="button">CHUTAR</button>
+            <button id="bombButton" class="bomb" type="button">BOMBA</button>
+          </div>
+        </div>
+      </div>
 
-      <div class="pedals">
-        <button id="brakeButton" class="brake" type="button">FREIO</button>
-        <button id="itemButton" class="item" type="button">ITEM</button>
-        <button id="turboButton" class="turbo" type="button">TURBO</button>
+      <div data-test-section="golfe" class="hidden">
+        <p class="hint center">Ajuste a mira, segure para carregar a força e solte para tacar.</p>
+        <label>Mira <input id="aimRange" type="range" min="-70" max="70" value="0"></label>
+        <div class="power-meter"><i id="golfPowerBar"></i></div>
+        <button id="golfShotButton" class="primary-button big" type="button">Segure para carregar</button>
+      </div>
+
+      <div data-test-section="boliche" class="hidden">
+        <p class="hint center">Escolha posição e efeito, depois deslize rápido para cima na pista.</p>
+        <label>Posição inicial <input id="bowlPosition" type="range" min="-100" max="100" value="0"></label>
+        <label>Efeito <input id="bowlSpin" type="range" min="-100" max="100" value="0"></label>
+        <div id="bowlPad" class="bowl-pad"><span>🎳</span><small>deslize para cima</small></div>
+      </div>
+
+      <div data-test-section="desenha" class="hidden">
+        <p class="hint center">Palavra secreta de teste: <strong>FAROL</strong>. Desenhe aqui e veja na TV.</p>
+        <canvas id="drawCanvas" class="draw-canvas" width="520" height="380"></canvas>
+        <div class="draw-tools">
+          <div id="drawColors" class="option-row"></div>
+          <button id="drawClear" class="ghost-button" type="button">Limpar</button>
+        </div>
+      </div>
+
+      <div data-test-section="stop" class="hidden">
+        <p class="hint center">Letra de teste: <strong class="stop-letter">S</strong></p>
+        <div id="stopFields"></div>
+        <button id="stopButton" class="ready-button" type="button">STOP!</button>
+      </div>
+
+      <div data-test-section="quiz" class="hidden">
+        <p class="hint center">Olhe para a TV e toque na cor e no símbolo da resposta.</p>
+        <div class="quiz-buttons">
+          <button type="button" data-answer="▲" style="background:#ef4444">▲</button>
+          <button type="button" data-answer="●" style="background:#2563eb">●</button>
+          <button type="button" data-answer="■" style="background:#f59e0b">■</button>
+          <button type="button" data-answer="◆" style="background:#22c55e">◆</button>
+        </div>
       </div>
     </section>
   </main>

@@ -107,6 +107,7 @@ function publicPlayer(player) {
     avatar: player.avatar,
     ready: player.ready,
     vote: player.vote,
+    testGame: player.testGame || 'kart',
     host: player.host,
     connected: player.connected,
     latencyMs: player.latencyMs,
@@ -187,6 +188,7 @@ function joinRoom(ws, payload) {
       avatar: cleanAvatar(payload.avatar, AVATARS[index % AVATARS.length]),
       ready: false,
       vote: null,
+      testGame: 'kart',
       host: room.players.size === 0,
       connected: true,
       latencyMs: null,
@@ -298,13 +300,54 @@ wss.on('connection', (ws) => {
       broadcast(room);
     }
 
+    if (message.type === 'player:set-test-game' && GAME_IDS.has(message.gameId)) {
+      player.testGame = message.gameId;
+      broadcast(room);
+    }
+
+    if (message.type === 'player:draw') {
+      const points = Array.isArray(message.points)
+        ? message.points.slice(0, 60).map((point) => ({
+          x: Math.max(0, Math.min(1, Number(point?.x) || 0)),
+          y: Math.max(0, Math.min(1, Number(point?.y) || 0)),
+        }))
+        : [];
+      wsSend(room.hostSocket, {
+        type: 'player:draw',
+        playerId: player.id,
+        points,
+        color: COLORS.includes(message.color) ? message.color : player.color,
+        clear: Boolean(message.clear),
+      });
+    }
+
     if (message.type === 'player:input') {
-      const steer = Number(message.steer);
+      const num = (value, min, max) => {
+        const n = Number(value);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : 0;
+      };
       player.input = {
-        steer: Number.isFinite(steer) ? Math.max(-1, Math.min(1, steer)) : 0,
+        game: GAME_IDS.has(message.game) ? message.game : player.testGame,
+        steer: num(message.steer, -1, 1),
         brake: Boolean(message.brake),
         item: Boolean(message.item),
         turbo: Boolean(message.turbo),
+        joyX: num(message.joyX, -1, 1),
+        joyY: num(message.joyY, -1, 1),
+        bomb: Boolean(message.bomb),
+        kick: Boolean(message.kick),
+        aim: num(message.aim, -70, 70),
+        power: num(message.power, 0, 100),
+        shot: Boolean(message.shot),
+        position: num(message.position, -1, 1),
+        spin: num(message.spin, -1, 1),
+        throwPower: num(message.throwPower, 0, 100),
+        thrown: Boolean(message.thrown),
+        answer: SYMBOLS.includes(message.answer) ? message.answer : '',
+        words: Array.isArray(message.words)
+          ? message.words.slice(0, 5).map((w) => String(w || '').replace(/[<>]/g, '').slice(0, 24))
+          : [],
+        stopped: Boolean(message.stopped),
         seq: Number(message.seq || 0),
       };
       // Input é frequente: manda só para a TV, sem rebroadcast completo.

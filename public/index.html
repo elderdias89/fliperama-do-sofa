@@ -44,9 +44,10 @@
       </section>
 
       <aside class="input-card hidden" id="inputCard">
-        <p class="eyebrow">Teste de controle</p>
+        <p class="eyebrow" id="inputTitle">Teste de controle</p>
         <div id="inputPlayer" class="input-player">Aguardando jogador…</div>
-        <div class="wheel-wrap">
+        <div id="labStage" class="lab-stage hidden"></div>
+        <div class="wheel-wrap" id="kartStage">
           <div id="wheel" class="wheel"><span id="wheelSymbol">?</span></div>
         </div>
         <div class="steer-meter"><i id="steerNeedle"></i></div>
@@ -55,7 +56,7 @@
         </div>
         <dl class="metrics">
           <div><dt>Latência celular</dt><dd id="latency">-- ms</dd></div>
-          <div><dt>Direção</dt><dd id="steerValue">0%</dd></div>
+          <div><dt id="metricLabel">Direção</dt><dd id="steerValue">0%</dd></div>
           <div><dt>Comandos</dt><dd id="inputCount">0</dd></div>
         </dl>
         <p class="hint">Meta da Fase 0: resposta percebida abaixo de 100 ms e TV estável.</p>

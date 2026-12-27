@@ -53,6 +53,8 @@ const els = {
   brakeButton: document.querySelector('#brakeButton'),
   itemButton: document.querySelector('#itemButton'),
   turboButton: document.querySelector('#turboButton'),
+  testTitle: document.querySelector('#testTitle'),
+  testChips: document.querySelector('#testChips'),
 };
 
 const savedProfile = JSON.parse(localStorage.getItem('fliperama-profile') || '{}');
@@ -74,6 +76,13 @@ let inputSeq = 0;
 let tiltEnabled = false;
 let tiltZero = null;
 const input = { steer: 0, brake: false, item: false, turbo: false };
+let testGame = 'kart';
+const TEST_TITLES = {
+  kart: 'Volante do Kart', arena: 'Joystick da Arena', golfe: 'Mira do Mini Golfe',
+  boliche: 'Lançamento do Boliche', desenha: 'Desenha Aí', stop: 'Stop Relâmpago', quiz: 'Botões do Quiz',
+};
+const lab = { joyX: 0, joyY: 0, bomb: false, kick: false, aim: 0, power: 0, shot: false,
+  position: 0, spin: 0, throwPower: 0, thrown: false, answer: '', words: [], stopped: false };
 
 const params = new URLSearchParams(location.search);
 els.codeInput.value = (params.get('sala') || localStorage.getItem('fliperama-room') || '').replace(/\D/g, '').slice(0, 4);
@@ -159,6 +168,10 @@ function renderState(nextState) {
     });
   });
 
+  if (player.testGame && player.testGame !== testGame && state.mode === 'input-test') {
+    testGame = player.testGame;
+  }
+  renderTestGame();
   showPanel(state.mode === 'input-test' ? 'test' : 'lobby');
 }
 
@@ -252,9 +265,34 @@ function connectAndJoin() {
   });
 }
 
+function renderTestGame() {
+  els.testTitle.textContent = TEST_TITLES[testGame] || 'Teste de controle';
+  document.querySelectorAll('[data-test-section]').forEach((section) => {
+    section.classList.toggle('hidden', section.dataset.testSection !== testGame);
+  });
+  els.testChips.innerHTML = Object.keys(TEST_TITLES).map((id) => {
+    const style = GAME_STYLE[id];
+    return `<button type="button" data-test-game="${id}" class="${id === testGame ? 'selected' : ''}" style="--game:${style.color}">${style.icon}</button>`;
+  }).join('');
+  els.testChips.querySelectorAll('[data-test-game]').forEach((button) => {
+    button.addEventListener('click', () => {
+      testGame = button.dataset.testGame;
+      send({ type: 'player:set-test-game', gameId: testGame });
+      renderTestGame();
+      sendLab();
+      navigator.vibrate?.(20);
+    });
+  });
+}
+
+function sendLab() {
+  inputSeq += 1;
+  send({ type: 'player:input', game: testGame, ...input, ...lab, seq: inputSeq });
+}
+
 function sendInput() {
   inputSeq += 1;
-  send({ type: 'player:input', ...input, seq: inputSeq });
+  send({ type: 'player:input', game: 'kart', ...input, ...lab, seq: inputSeq });
   els.phoneWheel.style.transform = `rotate(${input.steer * 105}deg)`;
   els.steerLabel.textContent = `${Math.round(input.steer * 100)}%`;
   if (document.activeElement !== els.steerRange) els.steerRange.value = String(Math.round(input.steer * 100));
@@ -315,7 +353,177 @@ window.addEventListener('deviceorientation', (event) => {
   setSteer((raw - tiltZero) / 32);
 });
 
+// ----- Laboratório de controles (Arena, Golfe, Boliche, Desenha, Stop, Quiz) -----
+const joyPad = document.querySelector('#joyPad');
+const joyKnob = document.querySelector('#joyKnob');
+function moveJoy(event) {
+  const rect = joyPad.getBoundingClientRect();
+  const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  const y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
+  const len = Math.hypot(x, y) || 1;
+  const scale = Math.min(1, len) / len;
+  lab.joyX = Math.round(x * scale * 100) / 100;
+  lab.joyY = Math.round(y * scale * 100) / 100;
+  joyKnob.style.left = `${50 + lab.joyX * 34}%`;
+  joyKnob.style.top = `${50 + lab.joyY * 34}%`;
+  els.steerLabel.textContent = `${Math.round(Math.hypot(lab.joyX, lab.joyY) * 100)}%`;
+  sendLab();
+}
+joyPad.addEventListener('pointerdown', (event) => { joyPad.setPointerCapture(event.pointerId); moveJoy(event); });
+joyPad.addEventListener('pointermove', (event) => { if (event.buttons) moveJoy(event); });
+const resetJoy = () => {
+  lab.joyX = 0; lab.joyY = 0;
+  joyKnob.style.left = '50%'; joyKnob.style.top = '50%';
+  els.steerLabel.textContent = '0%';
+  sendLab();
+};
+joyPad.addEventListener('pointerup', resetJoy);
+joyPad.addEventListener('pointercancel', resetJoy);
+bindHold(document.querySelector('#bombButton'),
+  () => { lab.bomb = true; sendLab(); navigator.vibrate?.(40); },
+  () => { lab.bomb = false; sendLab(); });
+bindHold(document.querySelector('#kickButton'),
+  () => { lab.kick = true; sendLab(); },
+  () => { lab.kick = false; sendLab(); });
+
+const aimRange = document.querySelector('#aimRange');
+aimRange.addEventListener('input', () => {
+  lab.aim = Number(aimRange.value);
+  els.steerLabel.textContent = `${lab.aim}°`;
+  sendLab();
+});
+let golfTimer = null;
+const golfButton = document.querySelector('#golfShotButton');
+const golfBar = document.querySelector('#golfPowerBar');
+bindHold(golfButton,
+  () => {
+    lab.shot = false; lab.power = 0;
+    golfButton.textContent = 'Carregando… solte para tacar';
+    clearInterval(golfTimer);
+    golfTimer = setInterval(() => {
+      lab.power = Math.min(100, lab.power + 4);
+      golfBar.style.width = `${lab.power}%`;
+      els.steerLabel.textContent = `${lab.power}%`;
+      sendLab();
+      if (lab.power >= 100) clearInterval(golfTimer);
+    }, 50);
+  },
+  () => {
+    clearInterval(golfTimer);
+    lab.shot = true;
+    golfButton.textContent = `Tacada de ${lab.power}%! Segure para outra`;
+    sendLab();
+    navigator.vibrate?.(45);
+    setTimeout(() => { lab.shot = false; lab.power = 0; golfBar.style.width = '0%'; sendLab(); }, 900);
+  });
+
+const bowlPosition = document.querySelector('#bowlPosition');
+const bowlSpin = document.querySelector('#bowlSpin');
+bowlPosition.addEventListener('input', () => { lab.position = Number(bowlPosition.value) / 100; sendLab(); });
+bowlSpin.addEventListener('input', () => { lab.spin = Number(bowlSpin.value) / 100; sendLab(); });
+const bowlPad = document.querySelector('#bowlPad');
+let bowlStart = null;
+bowlPad.addEventListener('pointerdown', (event) => {
+  bowlPad.setPointerCapture(event.pointerId);
+  bowlStart = { y: event.clientY, time: performance.now() };
+  lab.thrown = false;
+});
+bowlPad.addEventListener('pointerup', (event) => {
+  if (!bowlStart) return;
+  const dy = Math.max(0, bowlStart.y - event.clientY);
+  const dt = Math.max(80, performance.now() - bowlStart.time);
+  lab.throwPower = Math.max(10, Math.min(100, Math.round((dy / dt) * 90)));
+  lab.thrown = true;
+  els.steerLabel.textContent = `${lab.throwPower}%`;
+  bowlStart = null;
+  sendLab();
+  navigator.vibrate?.(45);
+  setTimeout(() => { lab.thrown = false; sendLab(); }, 1200);
+});
+
+const drawCanvas = document.querySelector('#drawCanvas');
+const drawCtx = drawCanvas.getContext('2d');
+drawCtx.lineCap = 'round'; drawCtx.lineJoin = 'round'; drawCtx.lineWidth = 9;
+let drawColor = COLORS[0];
+let drawing = false;
+let lastPoint = null;
+let pendingPoints = [];
+function drawPoint(event) {
+  const rect = drawCanvas.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+    y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
+  };
+}
+drawCanvas.addEventListener('pointerdown', (event) => {
+  drawCanvas.setPointerCapture(event.pointerId);
+  drawing = true;
+  lastPoint = drawPoint(event);
+  pendingPoints = [lastPoint];
+});
+drawCanvas.addEventListener('pointermove', (event) => {
+  if (!drawing) return;
+  const point = drawPoint(event);
+  drawCtx.strokeStyle = drawColor;
+  drawCtx.beginPath();
+  drawCtx.moveTo(lastPoint.x * drawCanvas.width, lastPoint.y * drawCanvas.height);
+  drawCtx.lineTo(point.x * drawCanvas.width, point.y * drawCanvas.height);
+  drawCtx.stroke();
+  lastPoint = point;
+  pendingPoints.push(point);
+  if (pendingPoints.length >= 12) {
+    send({ type: 'player:draw', points: pendingPoints, color: drawColor });
+    pendingPoints = [point];
+  }
+});
+const endDraw = () => {
+  if (!drawing) return;
+  drawing = false;
+  if (pendingPoints.length > 1) send({ type: 'player:draw', points: pendingPoints, color: drawColor });
+  pendingPoints = [];
+};
+drawCanvas.addEventListener('pointerup', endDraw);
+drawCanvas.addEventListener('pointercancel', endDraw);
+const drawColors = document.querySelector('#drawColors');
+function renderDrawColors() {
+  drawColors.innerHTML = COLORS.map((color) =>
+    `<button type="button" data-draw-color="${color}" class="${color === drawColor ? 'selected' : ''}" style="background:${color}" aria-label="Cor do pincel"></button>`).join('');
+  drawColors.querySelectorAll('[data-draw-color]').forEach((button) => {
+    button.addEventListener('click', () => { drawColor = button.dataset.drawColor; renderDrawColors(); });
+  });
+}
+renderDrawColors();
+document.querySelector('#drawClear').addEventListener('click', () => {
+  drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  send({ type: 'player:draw', points: [], color: drawColor, clear: true });
+});
+
+const STOP_CATEGORIES = ['Nome', 'Cidade', 'Animal', 'Comida', 'Objeto'];
+const stopFields = document.querySelector('#stopFields');
+stopFields.innerHTML = STOP_CATEGORIES.map((category, index) => `
+  <label>${category}<input data-stop-word="${index}" maxlength="24" autocomplete="off" placeholder="Com S…"></label>`).join('');
+document.querySelector('#stopButton').addEventListener('click', () => {
+  lab.words = [...stopFields.querySelectorAll('[data-stop-word]')].map((field) => field.value.trim());
+  lab.stopped = true;
+  els.steerLabel.textContent = 'STOP!';
+  sendLab();
+  navigator.vibrate?.([40, 40, 80]);
+  setTimeout(() => { lab.stopped = false; sendLab(); }, 1500);
+});
+
+document.querySelectorAll('[data-answer]').forEach((button) => {
+  button.addEventListener('click', () => {
+    lab.answer = button.dataset.answer;
+    els.steerLabel.textContent = lab.answer;
+    document.querySelectorAll('[data-answer]').forEach((b) => b.classList.toggle('selected', b === button));
+    sendLab();
+    navigator.vibrate?.(30);
+  });
+});
+
+
 renderOptions();
+renderTestGame();
 if (els.codeInput.value.length === 4 && profile.name) {
   // Não entra sozinho: Elder confirma nome/avatar antes de aparecer na TV.
   els.status.textContent = `Sala ${els.codeInput.value} pronta para entrar`;
