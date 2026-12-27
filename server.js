@@ -628,7 +628,9 @@ function decryptoTeamOf(g, playerId) {
 }
 function decryptoAdvance(room) {
   const g = room.game;
-  if (g.phase === 'clues' && g.clues[0] && g.clues[1]) g.phase = 'intercept';
+  if (g.phase === 'clues' && g.clues[0] && g.clues[1]) {
+    g.phase = g.round === 1 ? 'own' : 'intercept';
+  }
   else if (g.phase === 'intercept' && g.intercept[0] && g.intercept[1]) g.phase = 'own';
   else if (g.phase === 'own' && g.own[0] && g.own[1]) {
     for (let t = 0; t < 2; t += 1) {
@@ -640,8 +642,18 @@ function decryptoAdvance(room) {
       g.history.push({ team: t, clues: g.clues[t], code: g.codes[t] });
     }
     g.phase = 'reveal';
-    const winner = [0, 1].find((t) => g.tokens[t].intercept >= 2 || g.tokens[1 - t].error >= 2);
-    if (winner !== undefined) { g.winner = winner; g.phase = 'finished'; }
+    const ended = g.tokens.some((t) => t.intercept >= 2 || t.error >= 2) || g.round >= 8;
+    if (ended) {
+      const points = g.tokens.map((t) => t.intercept - t.error);
+      const clearWin = [0, 1].find((t) => g.tokens[t].intercept >= 2 && g.tokens[t].error < 2
+        && g.tokens[1 - t].intercept < 2 && g.tokens[1 - t].error < 2);
+      const clearLose = [0, 1].find((t) => g.tokens[t].error >= 2 && g.tokens[t].intercept < 2
+        && g.tokens[1 - t].intercept < 2 && g.tokens[1 - t].error < 2);
+      if (clearWin !== undefined) g.winner = clearWin;
+      else if (clearLose !== undefined) g.winner = 1 - clearLose;
+      else g.winner = points[0] === points[1] ? -1 : (points[0] > points[1] ? 0 : 1);
+      g.phase = 'finished';
+    }
   }
   broadcast(room);
 }
@@ -1663,7 +1675,12 @@ wss.on('connection', (ws) => {
         && g.codifiers[team] === player.id && !g.clues[team]) {
         const clues = (Array.isArray(message.clues) ? message.clues : [])
           .slice(0, 3).map((c) => String(c || '').replace(/[<>]/g, '').trim().slice(0, 30));
-        if (clues.length === 3 && clues.every(Boolean)) {
+        const used = new Set(g.history.filter((h) => h.team === team)
+          .flatMap((h) => h.clues.map((c) => normalizeWord(c))));
+        const validClues = clues.length === 3 && clues.every(Boolean)
+          && clues.every((c) => !used.has(normalizeWord(c)))
+          && clues.every((c) => !g.teamWords[team].some((w) => normalizeWord(w) === normalizeWord(c)));
+        if (validClues) {
           g.clues[team] = clues;
           decryptoAdvance(room);
         }

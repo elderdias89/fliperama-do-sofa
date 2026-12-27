@@ -823,7 +823,7 @@ function renderDecrypto(g) {
     intercept: g.round === 1 ? 'Primeira rodada: sem interceptação ainda' : 'Tentem interceptar o código do outro time!',
     own: 'Agora cada time decifra o próprio código',
     reveal: 'Revelação!',
-    finished: g.winner === 0 ? '🔵 O Time Azul venceu!' : '🔴 O Time Vermelho venceu!',
+    finished: g.winner === -1 ? '🤝 Empate! Vitória compartilhada' : g.winner === 0 ? '🔵 O Time Azul venceu!' : '🔴 O Time Vermelho venceu!',
   }[g.phase];
   const teamCard = (t) => `
     <div class="decrypto-team team-${t}">
