@@ -603,7 +603,7 @@ function renderCartasPanel(g) {
         style="--card:${HEX[card.color]}" ${playable(card) ? '' : 'disabled'}>${LABEL[card.value] || card.value}</button>`).join('')}
     </div>
     <div id="colorPicker"></div>
-    <button id="cartasDraw" class="primary-button big" type="button" ${myTurn ? '' : 'disabled'}>Comprar carta</button>
+    <button id="cartasDraw" class="primary-button big" type="button" ${myTurn ? '' : 'disabled'}>${g.drewThisTurn && myTurn ? 'Passar a vez' : 'Comprar carta'}</button>
     <p class="hint center">${g.hand.length === 1 ? 'UNO! 🎉' : `${g.hand.length} carta(s) na sua mão`}</p>`;
   els.gameContent.querySelectorAll('[data-cartas-index]').forEach((b) =>
     b.addEventListener('click', () => {

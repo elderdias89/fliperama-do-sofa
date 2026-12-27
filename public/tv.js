@@ -82,7 +82,13 @@ function renderState(nextState) {
   const playable = ['quiz', 'kart', 'devaneio', 'stop', 'desenha', 'impostor', 'velha', 'cartas', 'ludo', 'telefone'].includes(state.selectedGame);
   els.playButton.classList.toggle('hidden', !(playable && state.mode === 'lobby'));
   const selectedName = state.games.find((g) => g.id === state.selectedGame)?.name || '';
-  els.playButton.textContent = `▶ Jogar ${selectedName}`;
+  const MIN_PLAYERS = { quiz: 1, stop: 2, desenha: 3, impostor: 4, cartas: 2, velha: 2, devaneio: 3, telefone: 3, kart: 1 };
+  const minPlayers = MIN_PLAYERS[state.selectedGame] || 1;
+  const connected = state.players.filter((p) => p.connected).length;
+  els.playButton.disabled = connected < minPlayers;
+  els.playButton.textContent = connected < minPlayers
+    ? `${selectedName}: precisa de ${minPlayers} jogadores (${connected} na sala)`
+    : `▶ Jogar ${selectedName}`;
   renderGameStage();
   const racing = state.mode === 'kart-race';
   els.kartRace.classList.toggle('hidden', !racing);

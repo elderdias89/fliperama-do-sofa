@@ -174,6 +174,7 @@ function publicGame(room, playerId = null) {
       top: g.discard[g.discard.length - 1], currentColor: g.currentColor,
       turnId: g.playerIds[g.turnIndex], direction: g.direction,
       deckCount: g.deck.length, winnerId: g.winnerId, lastAction: g.lastAction,
+      drewThisTurn: Boolean(g.drewThisTurn),
       scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score })),
       lastPoints: g.lastPoints,
     };
@@ -614,6 +615,7 @@ function cartasPlay(room, playerId, cardIndex, chosenColor) {
   const top = g.discard[g.discard.length - 1];
   const playable = card.color === 'preto' || card.color === g.currentColor || card.value === top.value;
   if (!playable) return;
+  g.drewThisTurn = false;
   hand.splice(cardIndex, 1);
   g.discard.push(card);
   g.currentColor = card.color === 'preto'
@@ -984,9 +986,8 @@ function scheduleBots(room) {
           const color = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'vermelho';
           cartasPlay(room, bot.id, idx, color);
         } else {
-          cartasDraw(room, bot.id, 1);
-          g.lastAction = `${bot.name} comprou uma carta`;
-          cartasAdvance(g, 1);
+          if (g.drewThisTurn) { g.drewThisTurn = false; cartasAdvance(g, 1); }
+          else { cartasDraw(room, bot.id, 1); g.drewThisTurn = true; g.lastAction = `${bot.name} comprou uma carta`; }
           broadcast(room);
         }
       });
@@ -1493,9 +1494,15 @@ wss.on('connection', (ws) => {
     if (message.type === 'player:cartas-draw') {
       const g = room.game;
       if (g?.id === 'cartas' && g.phase === 'playing' && g.playerIds[g.turnIndex] === player.id) {
-        cartasDraw(room, player.id, 1);
-        g.lastAction = `${player.name} comprou uma carta`;
-        cartasAdvance(g, 1);
+        if (g.drewThisTurn) {
+          g.drewThisTurn = false;
+          g.lastAction = `${player.name} passou a vez`;
+          cartasAdvance(g, 1);
+        } else {
+          cartasDraw(room, player.id, 1);
+          g.drewThisTurn = true;
+          g.lastAction = `${player.name} comprou uma carta`;
+        }
         broadcast(room);
       }
     }
@@ -1704,6 +1711,18 @@ wss.on('connection', (ws) => {
       player.socket = null;
       player.disconnectedAt = Date.now();
       player.ready = false;
+      const g = room.game;
+      if (g?.id === 'cartas' && g.phase === 'playing' && g.playerIds[g.turnIndex] === player.id) {
+        g.drewThisTurn = false;
+        g.lastAction = `${player.name} desconectou — vez passada`;
+        cartasAdvance(g, 1);
+      }
+      if (g?.id === 'velha' && g.phase === 'playing' && g.turnId === player.id) {
+        const other = g.playerIds.find((pid) => pid !== player.id);
+        g.winnerId = other;
+        g.scores.set(other, (g.scores.get(other) || 0) + 1);
+        g.phase = g.scores.get(other) >= 3 ? 'finished' : 'round-end';
+      }
       broadcast(room);
     }
   });
