@@ -158,12 +158,15 @@ function devaneioRound(room) {
   devaneioDraw(room);
   broadcast(room);
 }
-const STOP_CATEGORIES = ['Nome', 'Cidade', 'Animal', 'Comida', 'Objeto', 'Profissão', 'Cor', 'Fruta', 'Filme', 'País', 'Esporte', 'Instrumento'];
+const STOP_CLASSIC = ['Nome', 'CEP (cidade, estado ou país)', 'Animal', 'Cor', 'Objeto'];
+const STOP_EXTRAS = ['FLV (fruta, legume ou verdura)', 'Comida', 'Profissão', 'Marca',
+  'FNDS (filme, novela, desenho ou série)', 'MSÉ (minha sogra é…)', 'Parte do corpo',
+  'Carro', 'Pessoa famosa', 'Esporte', 'Instrumento musical', 'Bebida'];
 const STOP_LETTERS = 'ABCDEFGHILMNOPRSTV';
 function stopRound(room) {
   const g = room.game;
   g.letter = STOP_LETTERS[Math.floor(Math.random() * STOP_LETTERS.length)];
-  g.categories = shuffled(STOP_CATEGORIES).slice(0, 5);
+  if (!g.categories.length) g.categories = [...STOP_CLASSIC, ...shuffled(STOP_EXTRAS).slice(0, 3)];
   g.answers = new Map();
   g.contests = new Map();
   g.stopperId = null;
@@ -703,9 +706,9 @@ wss.on('connection', (ws) => {
       if (g?.id === 'stop' && g.phase === 'writing' && g.playerIds.includes(player.id)
         && !g.answers.has(player.id)) {
         const words = Array.isArray(message.words)
-          ? message.words.slice(0, 5).map((w) => String(w || '').replace(/[<>]/g, '').trim().slice(0, 24))
+          ? message.words.slice(0, g.categories.length).map((w) => String(w || '').replace(/[<>]/g, '').trim().slice(0, 24))
           : [];
-        while (words.length < 5) words.push('');
+        while (words.length < g.categories.length) words.push('');
         g.answers.set(player.id, words);
         if (message.stopped && words.every((w) => w.length > 1)) {
           g.stopperId = player.id;
