@@ -66,14 +66,12 @@
 
       <div data-test-section="kart">
         <div id="phoneWheel" class="phone-wheel"><span id="phoneWheelSymbol">▲</span></div>
-        <input id="steerRange" type="range" min="-100" max="100" value="0" aria-label="Direção">
         <div class="steer-actions">
-          <button id="leftButton" type="button">◀ Esquerda</button>
-          <button id="centerButton" type="button">Centro</button>
-          <button id="rightButton" type="button">Direita ▶</button>
+          <button id="leftButton" type="button">◀</button>
+          <button id="rightButton" type="button">▶</button>
         </div>
         <button id="tiltButton" class="ghost-button wide" type="button">Ativar inclinação do celular</button>
-        <p class="hint center">Vire o celular deitado e incline como um volante. Os botões continuam funcionando.</p>
+        <p class="hint center">Segure ◀ ▶ para virar, ou incline o celular deitado como um volante.</p>
         <div class="pedals">
           <button id="brakeButton" class="brake" type="button">FREIO</button>
           <button id="itemButton" class="item" type="button">ITEM</button>
@@ -93,8 +91,8 @@
       </div>
 
       <div data-test-section="golfe" class="hidden">
-        <p class="hint center">Ajuste a mira, segure para carregar a força e solte para tacar.</p>
-        <label>Mira <input id="aimRange" type="range" min="-70" max="70" value="0"></label>
+        <p class="hint center">Arraste para mirar. Segure para carregar a força e solte para tacar.</p>
+        <div id="aimPad" class="aim-pad"><span id="aimArrow">↑</span><small>arraste para mirar</small></div>
         <div class="power-meter"><i id="golfPowerBar"></i></div>
         <button id="golfShotButton" class="primary-button big" type="button">Segure para carregar</button>
       </div>
@@ -114,6 +112,7 @@
         <canvas id="drawCanvas" class="draw-canvas" width="520" height="380"></canvas>
         <div class="draw-tools">
           <div id="drawColors" class="option-row"></div>
+          <button id="drawUndo" class="ghost-button" type="button">Desfazer</button>
           <button id="drawClear" class="ghost-button" type="button">Limpar</button>
         </div>
       </div>

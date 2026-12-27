@@ -50,10 +50,8 @@ const els = {
   readyButton: document.querySelector('#readyButton'),
   phoneWheel: document.querySelector('#phoneWheel'),
   phoneWheelSymbol: document.querySelector('#phoneWheelSymbol'),
-  steerRange: document.querySelector('#steerRange'),
   steerLabel: document.querySelector('#steerLabel'),
   leftButton: document.querySelector('#leftButton'),
-  centerButton: document.querySelector('#centerButton'),
   rightButton: document.querySelector('#rightButton'),
   tiltButton: document.querySelector('#tiltButton'),
   brakeButton: document.querySelector('#brakeButton'),
@@ -278,7 +276,6 @@ function sendInput() {
   send({ type: 'player:input', game: 'kart', ...input, ...lab, seq: inputSeq });
   els.phoneWheel.style.transform = `rotate(${input.steer * 105}deg)`;
   els.steerLabel.textContent = `${Math.round(input.steer * 100)}%`;
-  if (document.activeElement !== els.steerRange) els.steerRange.value = String(Math.round(input.steer * 100));
 }
 
 function setSteer(value) {
@@ -304,10 +301,8 @@ els.readyButton.addEventListener('click', () => {
   send({ type: 'player:ready', ready: !player?.ready });
   navigator.vibrate?.(25);
 });
-els.steerRange.addEventListener('input', () => setSteer(Number(els.steerRange.value) / 100));
 bindHold(els.leftButton, () => setSteer(-1), () => setSteer(0));
 bindHold(els.rightButton, () => setSteer(1), () => setSteer(0));
-els.centerButton.addEventListener('click', () => setSteer(0));
 bindHold(els.brakeButton, () => { input.brake = true; sendInput(); }, () => { input.brake = false; sendInput(); });
 bindHold(els.itemButton, () => { input.item = true; sendInput(); navigator.vibrate?.(20); }, () => { input.item = false; sendInput(); });
 bindHold(els.turboButton, () => { input.turbo = true; sendInput(); }, () => { input.turbo = false; sendInput(); });
@@ -345,8 +340,15 @@ function moveJoy(event) {
   const y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
   const len = Math.hypot(x, y) || 1;
   const scale = Math.min(1, len) / len;
-  lab.joyX = Math.round(x * scale * 100) / 100;
-  lab.joyY = Math.round(y * scale * 100) / 100;
+  let jx = x * scale; let jy = y * scale;
+  if (Math.hypot(jx, jy) < 0.22) { jx = 0; jy = 0; }
+  else if (Math.abs(jx) > Math.abs(jy) * 1.6) jy = 0;
+  else if (Math.abs(jy) > Math.abs(jx) * 1.6) jx = 0;
+  lab.joyX = Math.round(jx * 100) / 100;
+  lab.joyY = Math.round(jy * 100) / 100;
+  const dirKey = `${Math.sign(lab.joyX)},${Math.sign(lab.joyY)}`;
+  if (dirKey !== moveJoy.lastDir && dirKey !== '0,0') navigator.vibrate?.(12);
+  moveJoy.lastDir = dirKey;
   joyKnob.style.left = `${50 + lab.joyX * 34}%`;
   joyKnob.style.top = `${50 + lab.joyY * 34}%`;
   els.steerLabel.textContent = `${Math.round(Math.hypot(lab.joyX, lab.joyY) * 100)}%`;
@@ -369,12 +371,18 @@ bindHold(document.querySelector('#kickButton'),
   () => { lab.kick = true; sendLab(); },
   () => { lab.kick = false; sendLab(); });
 
-const aimRange = document.querySelector('#aimRange');
-aimRange.addEventListener('input', () => {
-  lab.aim = Number(aimRange.value);
+const aimPad = document.querySelector('#aimPad');
+const aimArrow = document.querySelector('#aimArrow');
+function moveAim(event) {
+  const rect = aimPad.getBoundingClientRect();
+  const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  lab.aim = Math.round(Math.max(-1, Math.min(1, x)) * 70);
+  aimArrow.style.transform = `translateX(-50%) rotate(${lab.aim}deg)`;
   els.steerLabel.textContent = `${lab.aim}°`;
   sendLab();
-});
+}
+aimPad.addEventListener('pointerdown', (event) => { aimPad.setPointerCapture(event.pointerId); moveAim(event); });
+aimPad.addEventListener('pointermove', (event) => { if (event.buttons) moveAim(event); });
 let golfTimer = null;
 const golfButton = document.querySelector('#golfShotButton');
 const golfBar = document.querySelector('#golfPowerBar');
@@ -383,12 +391,14 @@ bindHold(golfButton,
     lab.shot = false; lab.power = 0;
     golfButton.textContent = 'Carregando… solte para tacar';
     clearInterval(golfTimer);
+    let golfDir = 1;
     golfTimer = setInterval(() => {
-      lab.power = Math.min(100, lab.power + 4);
+      lab.power += golfDir * 4;
+      if (lab.power >= 100) { lab.power = 100; golfDir = -1; }
+      if (lab.power <= 0) { lab.power = 0; golfDir = 1; }
       golfBar.style.width = `${lab.power}%`;
       els.steerLabel.textContent = `${lab.power}%`;
       sendLab();
-      if (lab.power >= 100) clearInterval(golfTimer);
     }, 50);
   },
   () => {
@@ -519,7 +529,29 @@ function renderDrawColors() {
   });
 }
 renderDrawColors();
+const drawStrokes = [];
+let currentStroke = null;
+drawCanvas.addEventListener('pointerdown', () => { currentStroke = { color: drawColor, points: [] }; });
+drawCanvas.addEventListener('pointermove', (event) => { if (currentStroke) currentStroke.points.push(drawPoint(event)); });
+drawCanvas.addEventListener('pointerup', () => { if (currentStroke?.points.length) drawStrokes.push(currentStroke); currentStroke = null; });
+document.querySelector('#drawUndo').addEventListener('click', () => {
+  drawStrokes.pop();
+  drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  send({ type: 'player:draw', points: [], color: drawColor, clear: true });
+  for (const stroke of drawStrokes) {
+    drawCtx.strokeStyle = stroke.color;
+    drawCtx.beginPath();
+    stroke.points.forEach((point, i) => {
+      const px = point.x * drawCanvas.width; const py = point.y * drawCanvas.height;
+      if (i === 0) drawCtx.moveTo(px, py); else drawCtx.lineTo(px, py);
+    });
+    drawCtx.stroke();
+    send({ type: 'player:draw', points: stroke.points.slice(0, 60), color: stroke.color });
+  }
+  navigator.vibrate?.(20);
+});
 document.querySelector('#drawClear').addEventListener('click', () => {
+  drawStrokes.length = 0;
   drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
   send({ type: 'player:draw', points: [], color: drawColor, clear: true });
 });
@@ -528,6 +560,15 @@ const STOP_CATEGORIES = ['Nome', 'Cidade', 'Animal', 'Comida', 'Objeto'];
 const stopFields = document.querySelector('#stopFields');
 stopFields.innerHTML = STOP_CATEGORIES.map((category, index) => `
   <label>${category}<input data-stop-word="${index}" maxlength="24" autocomplete="off" placeholder="Com S…"></label>`).join('');
+stopFields.querySelectorAll('[data-stop-word]').forEach((field, index, fields) => {
+  field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (index < fields.length - 1) fields[index + 1].focus();
+    else document.querySelector('#stopButton').click();
+  });
+  field.addEventListener('input', () => field.classList.toggle('filled', field.value.trim().length > 1));
+});
 document.querySelector('#stopButton').addEventListener('click', () => {
   lab.words = [...stopFields.querySelectorAll('[data-stop-word]')].map((field) => field.value.trim());
   lab.stopped = true;
@@ -537,8 +578,12 @@ document.querySelector('#stopButton').addEventListener('click', () => {
   setTimeout(() => { lab.stopped = false; sendLab(); }, 1500);
 });
 
+let quizLocked = false;
 document.querySelectorAll('[data-answer]').forEach((button) => {
   button.addEventListener('click', () => {
+    if (quizLocked) return;
+    quizLocked = true;
+    setTimeout(() => { quizLocked = false; }, 1200);
     lab.answer = button.dataset.answer;
     els.steerLabel.textContent = lab.answer;
     document.querySelectorAll('[data-answer]').forEach((b) => b.classList.toggle('selected', b === button));
@@ -548,6 +593,12 @@ document.querySelectorAll('[data-answer]').forEach((button) => {
 });
 
 
+let wakeLock = null;
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* sem suporte */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+keepAwake();
 renderOptions();
 renderTestGame();
 if (els.codeInput.value.length === 4 && profile.name) {

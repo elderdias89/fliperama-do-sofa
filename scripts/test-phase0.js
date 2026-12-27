@@ -101,6 +101,17 @@ async function main() {
     const arenaInput = await waitFor(tv, (m) => m.type === 'player:input' && m.input.game === 'arena');
     assert.equal(arenaInput.input.joyX, 0.5);
     assert.equal(arenaInput.input.bomb, true);
+    send(phone, { type: 'player:input', game: 'golfe', aim: 25, power: 70, shot: true, seq: 25 });
+    const golfInput = await waitFor(tv, (m) => m.type === 'player:input' && m.input.game === 'golfe');
+    assert.equal(golfInput.input.aim, 25);
+    assert.equal(golfInput.input.power, 70);
+    assert.equal(golfInput.input.shot, true);
+    send(phone, { type: 'player:input', game: 'boliche', position: -0.4, spin: 0.6, throwPower: 85, thrown: true, seq: 26 });
+    const bowlInput = await waitFor(tv, (m) => m.type === 'player:input' && m.input.game === 'boliche');
+    assert.equal(bowlInput.input.position, -0.4);
+    assert.equal(bowlInput.input.spin, 0.6);
+    assert.equal(bowlInput.input.throwPower, 85);
+    assert.equal(bowlInput.input.thrown, true);
     send(phone, { type: 'player:input', game: 'quiz', answer: '▲', seq: 3 });
     const quizInput = await waitFor(tv, (m) => m.type === 'player:input' && m.input.game === 'quiz');
     assert.equal(quizInput.input.answer, '▲');

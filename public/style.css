@@ -448,3 +448,23 @@ legend { margin-bottom: 9px; font-weight: 900; }
   .player .face { width: 92px; height: 92px; }
   .players { margin-bottom: -12px; }
 }
+
+/* Jogabilidade: botões de polegar grandes, mira arrastável */
+.steer-actions { grid-template-columns: 1fr 1fr; }
+.steer-actions button { min-height: 76px; font-size: 2rem; }
+.aim-pad {
+  position: relative; height: 150px; border-radius: 18px; touch-action: none; overflow: hidden;
+  background: radial-gradient(circle at 50% 100%, rgba(34,197,94,.5), rgba(22,101,52,.25) 55%, rgba(255,255,255,.05));
+}
+.aim-pad span {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  transform-origin: 50% 90%; font-size: 4.2rem; color: #bbf7d0; line-height: 1;
+}
+.aim-pad small { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); color: var(--muted); font-weight: 900; }
+[data-stop-word].filled { border-color: var(--green); box-shadow: 0 0 0 2px rgba(34,197,94,.45); }
+
+/* Memória muscular: ação principal sempre embaixo, à direita, grande */
+#testPanel button, #testPanel .joy-pad, #testPanel .bowl-pad { touch-action: none; }
+.arena-buttons .bomb { min-height: 104px; font-size: 1.05rem; }
+.pedals button { min-height: 72px; }
+.pedals .turbo { font-size: 1.05rem; }
