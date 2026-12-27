@@ -320,7 +320,12 @@ function renderStopPanel(g) {
           const suspect = (g.suspects || []).includes(key);
           return `<button type="button" class="contest-word ${stopContests.has(key) ? 'mine' : ''}" data-contest="${key}">
             ${cat}: <strong>${word}</strong>${suspect ? ' ⚠️ fora do dicionário — toque para salvar 💾' : ''}${g.contestCounts[key] ? ` · ${suspect ? '💾' : '🚫'}${g.contestCounts[key]}` : ''}</button>`;
-        }).join('')}`).join('')}`;
+        }).join('')}`).join('')}
+      <button id="stopReady" class="primary-button big" type="button">${g.myReady ? '✓ Pronto! Toque para voltar' : 'Estou pronto ✓'} (${g.readyCount} de ${g.playerCount})</button>`;
+    document.querySelector('#stopReady')?.addEventListener('click', () => {
+      navigator.vibrate?.(30);
+      send({ type: 'player:stop-ready' });
+    });
     els.gameContent.querySelectorAll('[data-contest]').forEach((b) =>
       b.addEventListener('click', () => {
         const key = b.dataset.contest;

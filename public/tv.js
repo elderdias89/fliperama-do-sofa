@@ -416,7 +416,7 @@ function renderStop(g) {
         </tr>`).join('')}
       </table>
       <p class="devaneio-hint">${g.phase === 'contest'
-        ? '⏱️ <strong id="stopTimer">--</strong> para validar no celular: 🚫 contesta, 💾 salva a ⚠️. Maioria dos outros decide!'
+        ? `Validem no celular sem pressa: 🚫 contesta, 💾 salva a ⚠️. Maioria decide · ${g.readyCount} de ${g.playerCount} prontos`
         : 'Única vale 10 · repetida vale 5 · STOP válido +5'}</p>
       <div class="quiz-scores">${scoreboard}</div>
       <div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">

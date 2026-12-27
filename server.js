@@ -196,6 +196,8 @@ function publicGame(room, playerId = null) {
       scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score }))
         .sort((a, b) => b.score - a.score),
       lastPoints: g.lastPoints, wordPoints: g.wordPoints || {},
+      readyCount: g.ready ? g.ready.size : 0,
+      myReady: playerId && g.ready ? g.ready.has(playerId) : false,
     };
   }
   if (g.id === 'telefone') {
@@ -373,9 +375,9 @@ function stopReveal(room) {
   if (!g || g.id !== 'stop' || g.phase !== 'writing') return;
   clearTimeout(g.timer);
   g.phase = 'contest';
-  g.endsAt = Date.now() + 45000;
+  g.endsAt = null;
+  g.ready = new Set();
   broadcast(room);
-  g.timer = setTimeout(() => stopScore(room), 45000);
 }
 function normalizeWord(w) {
   return String(w || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -1149,6 +1151,19 @@ function scheduleBots(room) {
       }
     }
   }
+  if (g.id === 'stop' && g.phase === 'contest') {
+    for (const bot of bots) {
+      if (!g.ready?.has(bot.id)) acts.push(() => {
+        if (g.phase !== 'contest') return;
+        g.ready = g.ready || new Set();
+        g.ready.add(bot.id);
+        const connected = g.playerIds.filter((pid) =>
+          [...room.players.values()].some((p) => p.id === pid && p.connected)).length;
+        if (g.ready.size >= connected) stopScore(room);
+        else broadcast(room);
+      });
+    }
+  }
   if (g.id === 'ludo') {
     for (const bot of bots) {
       if (g.playerIds[g.turnIndex] === bot.id && g.phase === 'roll') acts.push(() => {
@@ -1848,6 +1863,17 @@ wss.on('connection', (ws) => {
       }
     }
 
+    if (message.type === 'player:stop-ready') {
+      const g = room.game;
+      if (g?.id === 'stop' && g.phase === 'contest' && g.playerIds.includes(player.id)) {
+        g.ready = g.ready || new Set();
+        if (g.ready.has(player.id)) g.ready.delete(player.id); else g.ready.add(player.id);
+        const connected = g.playerIds.filter((pid) =>
+          [...room.players.values()].some((p) => p.id === pid && p.connected)).length;
+        if (g.ready.size >= connected) stopScore(room);
+        else broadcast(room);
+      }
+    }
     if (message.type === 'player:ready') {
       player.ready = Boolean(message.ready);
       broadcast(room);
