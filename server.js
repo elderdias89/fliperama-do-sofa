@@ -17,7 +17,7 @@ function stopSuspect(category, word) {
   if (!PT_WORDS.size) return false;
   if (STOP_PROPER.some((c) => category.startsWith(c))) return false;
   const first = normalizeWord(word).split(/\s+/)[0];
-  return first.length > 1 && !PT_WORDS.has(first);
+  return first.length > 1 && !PT_WORDS.has(first) && !STOP_EXTRA_WORDS.has(first);
 }
 
 const PORT = Number(process.env.PORT || 3000);

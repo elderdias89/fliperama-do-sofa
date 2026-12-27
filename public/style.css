@@ -679,3 +679,11 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .pts-zero{color:#f87171}
 .stop-table td,.stop-table th{padding:7px 8px}
 .quiz-wrap{padding-top:6px}
+/* Stop cabe numa tela só */
+.stop-table{font-size:16px;border-spacing:4px;margin:6px auto}
+.stop-table td{padding:6px 8px}
+.stop-table th{padding:4px 8px;font-size:15px}
+.devaneio-clue{font-size:clamp(22px,3vw,34px);margin:2px 0}
+.quiz-eyebrow{margin:2px 0}
+.quiz-scores{margin:6px 0}
+.quiz-actions{margin:8px 0}
