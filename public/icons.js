@@ -18,5 +18,13 @@
     stop: wrap('<path d="M36 6L16 36h13l-5 22 24-32H34Z" fill="currentColor" stroke="none"/>'),
     // Interrogação
     quiz: wrap('<path d="M22 22c1-7 6-11 12-11 6.5 0 11 4.4 11 10 0 8-11 9-11 17"/><circle cx="34" cy="51" r="3.4" fill="currentColor" stroke="none"/>'),
+    // Olho do impostor
+    impostor: wrap('<path d="M4 32c7-13 16-19 28-19s21 6 28 19c-7 13-16 19-28 19S11 45 4 32Z"/><circle cx="32" cy="32" r="9"/><circle cx="32" cy="32" r="3" fill="currentColor" stroke="none"/>'),
+    // Cartas
+    cartas: wrap('<rect x="10" y="14" width="30" height="42" rx="5" transform="rotate(-9 25 35)"/><rect x="26" y="10" width="30" height="42" rx="5" transform="rotate(8 41 31)"/><circle cx="41" cy="31" r="7"/>'),
+    // Dado do Ludo
+    ludo: wrap('<rect x="10" y="10" width="44" height="44" rx="10"/><circle cx="22" cy="22" r="4" fill="currentColor" stroke="none"/><circle cx="42" cy="22" r="4" fill="currentColor" stroke="none"/><circle cx="32" cy="32" r="4" fill="currentColor" stroke="none"/><circle cx="22" cy="42" r="4" fill="currentColor" stroke="none"/><circle cx="42" cy="42" r="4" fill="currentColor" stroke="none"/>'),
+    // Jogo da velha
+    velha: wrap('<path d="M24 8v48M40 8v48M8 24h48M8 40h48"/><path d="M12 12l8 8M20 12l-8 8"/><circle cx="48" cy="48" r="6"/>'),
   };
 })();

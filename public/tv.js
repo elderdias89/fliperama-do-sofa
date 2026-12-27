@@ -8,7 +8,13 @@ const GAME_STYLE = {
   desenha: { color: '#ec4899', detail: 'desenho · 3–12' },
   stop: { color: '#14b8a6', detail: 'palavras · 2–12' },
   quiz: { color: '#3b82f6', detail: 'trivia · 1–12' },
+  impostor: { color: '#6366f1', detail: 'blefe · 4–12' },
+  cartas: { color: '#f43f5e', detail: 'cartas · 2–8' },
+  ludo: { color: '#f59e0b', detail: 'tabuleiro · 2–4' },
+  velha: { color: '#a855f7', detail: 'clássico · 2' },
 };
+const QUIZ_SYMBOLS = ['▲', '●', '■', '◆'];
+const QUIZ_COLORS = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];
 
 const els = {
   qr: document.querySelector('#qr'),
@@ -41,6 +47,7 @@ const els = {
   kartStage: document.querySelector('#kartStage'),
   metricLabel: document.querySelector('#metricLabel'),
   tvMain: document.querySelector('.tv-main'),
+  gameStage: document.querySelector('#gameStage'),
 };
 
 let socket;
@@ -70,7 +77,11 @@ function renderState(nextState) {
   els.connectedCount.textContent = state.connectedCount;
   els.readyCount.textContent = state.readyCount;
   els.modeButton.textContent = state.mode === 'input-test' ? 'Voltar ao hub' : 'Testar os controles';
-  els.playButton.classList.toggle('hidden', !(state.selectedGame === 'kart' && state.mode === 'lobby'));
+  const playable = ['quiz', 'kart'].includes(state.selectedGame);
+  els.playButton.classList.toggle('hidden', !(playable && state.mode === 'lobby'));
+  const selectedName = state.games.find((g) => g.id === state.selectedGame)?.name || '';
+  els.playButton.textContent = `▶ Jogar ${selectedName}`;
+  renderGameStage();
   const racing = state.mode === 'kart-race';
   els.kartRace.classList.toggle('hidden', !racing);
   if (racing && window.KartRace && !window.KartRace.isRunning()) {
@@ -93,7 +104,7 @@ function renderState(nextState) {
   const selected = state.games.find((game) => game.id === state.selectedGame);
   els.selectedGame.textContent = selected ? `${selected.name} selecionado` : '';
 
-  els.cabinets.innerHTML = state.games.map((game) => {
+  els.cabinets.innerHTML = state.games.filter((game) => (state.simpleGames || []).includes(game.id)).map((game) => {
     const style = GAME_STYLE[game.id];
     const votes = state.votes[game.id] || 0;
     return `
@@ -131,6 +142,75 @@ function renderState(nextState) {
     els.inputPlayer.textContent = 'Aguardando jogador…';
     els.latency.textContent = '-- ms';
   }
+}
+
+let gameTimerInterval = null;
+function renderGameStage() {
+  const g = state?.game;
+  const show = state?.mode === 'game' && g;
+  els.gameStage.classList.toggle('hidden', !show);
+  clearInterval(gameTimerInterval);
+  if (!show) { els.gameStage.innerHTML = ''; return; }
+  if (g.id !== 'quiz') return;
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const avatarOf = (id) => {
+    const p = state.players.find((pl) => pl.id === id);
+    return window.MONSTER_AVATARS[p?.avatar] || window.MONSTER_AVATARS['monstro-azul'];
+  };
+  const scoreboard = g.scores.map((row, i) => `
+    <div class="quiz-score-row ${i === 0 && row.score > 0 ? 'leader' : ''}">
+      <span>${i + 1}º</span><img src="${avatarOf(row.playerId)}" alt="">
+      <strong>${escapeHtml(nameOf(row.playerId))}</strong>
+      ${g.phase === 'reveal' && g.lastPoints[row.playerId] ? `<em>+${g.lastPoints[row.playerId]}</em>` : ''}
+      <b>${row.score}</b>
+    </div>`).join('');
+  if (g.phase === 'finished') {
+    els.gameStage.innerHTML = `
+      <div class="quiz-wrap">
+        <p class="quiz-eyebrow">Quiz Geral</p>
+        <h2 class="quiz-final">🏆 ${escapeHtml(nameOf(g.scores[0]?.playerId))} venceu!</h2>
+        <div class="quiz-scores final">${scoreboard}</div>
+        <div class="quiz-actions">
+          <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>
+          <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button>
+        </div>
+      </div>`;
+  } else {
+    els.gameStage.innerHTML = `
+      <div class="quiz-wrap">
+        <div class="quiz-top">
+          <span>Pergunta ${g.index + 1} de ${g.total} · ${escapeHtml(g.category)}</span>
+          <strong id="quizTimer">--</strong>
+          <span>${g.answeredCount} responderam</span>
+        </div>
+        <div class="quiz-bar"><i id="quizBarFill"></i></div>
+        <h2 class="quiz-question">${escapeHtml(g.question)}</h2>
+        <div class="quiz-options">
+          ${g.options.map((option, i) => `
+            <div class="quiz-option ${g.phase === 'reveal' ? (i === g.correctIndex ? 'correct' : 'dim') : ''}" style="--opt:${QUIZ_COLORS[i]}">
+              <span>${QUIZ_SYMBOLS[i]}</span><strong>${escapeHtml(option)}</strong>
+              ${g.phase === 'reveal' && i === g.correctIndex ? '<em>✓ certa</em>' : ''}
+            </div>`).join('')}
+        </div>
+        <div class="quiz-scores">${scoreboard}</div>
+        <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
+      </div>`;
+    const tick = () => {
+      const left = Math.max(0, (g.endsAt - Date.now()) / 1000);
+      const timer = document.querySelector('#quizTimer');
+      const fill = document.querySelector('#quizBarFill');
+      if (timer) timer.textContent = g.phase === 'question' ? `${Math.ceil(left)}s` : '…';
+      if (fill) fill.style.width = `${Math.min(100, left / (g.phase === 'question' ? 15 : 4.5) * 100)}%`;
+    };
+    tick();
+    gameTimerInterval = setInterval(tick, 120);
+  }
+  els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else send({ type: 'tv:end-game' });
+    });
+  });
 }
 
 const LAB_TITLES = {
@@ -294,7 +374,7 @@ function connect() {
   });
 }
 
-els.playButton.addEventListener('click', () => send({ type: 'tv:set-mode', mode: 'kart-race' }));
+els.playButton.addEventListener('click', () => send({ type: 'tv:start-game' }));
 document.querySelector('#exitRaceButton').addEventListener('click', () => send({ type: 'tv:set-mode', mode: 'lobby' }));
 els.modeButton.addEventListener('click', () => {
   if (!state) return;

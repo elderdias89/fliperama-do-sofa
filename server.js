@@ -10,14 +10,145 @@ const QRCode = require('qrcode');
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const GAMES = [
+  { id: 'quiz', name: 'Quiz Geral' },
+  { id: 'stop', name: 'Stop Relâmpago' },
+  { id: 'desenha', name: 'Desenha Aí' },
+  { id: 'impostor', name: 'Impostor' },
+  { id: 'cartas', name: 'Cartas Coloridas' },
+  { id: 'ludo', name: 'Ludo' },
+  { id: 'velha', name: 'Jogo da Velha' },
   { id: 'kart', name: 'Kart do Sofá' },
   { id: 'arena', name: 'Arena Explosiva' },
   { id: 'golfe', name: 'Mini Golfe' },
   { id: 'boliche', name: 'Boliche do Sofá' },
-  { id: 'desenha', name: 'Desenha Aí' },
-  { id: 'stop', name: 'Stop Relâmpago' },
-  { id: 'quiz', name: 'Quiz Geral' },
 ];
+const SIMPLE_GAMES = ['quiz', 'stop', 'desenha', 'impostor', 'cartas', 'ludo', 'velha'];
+const QUIZ_BANK = [
+  ['Geografia','Qual é a capital da Austrália?','Camberra',['Sydney','Melbourne','Perth']],
+  ['Geografia','Qual rio passa pela cidade de Paris?','Sena',['Tamisa','Danúbio','Reno']],
+  ['Geografia','Qual é o maior deserto quente do mundo?','Saara',['Gobi','Atacama','Kalahari']],
+  ['Geografia','Em qual país fica a Torre de Pisa?','Itália',['França','Espanha','Grécia']],
+  ['Geografia','Qual é a capital do Canadá?','Ottawa',['Toronto','Vancouver','Montreal']],
+  ['Ciência','Qual planeta é conhecido como planeta vermelho?','Marte',['Vênus','Júpiter','Mercúrio']],
+  ['Ciência','Qual é o símbolo químico do ouro?','Au',['Ag','Fe','Pb']],
+  ['Ciência','Quantos ossos tem um adulto, aproximadamente?','206',['106','306','406']],
+  ['Ciência','Qual gás as plantas absorvem do ar?','Dióxido de carbono',['Oxigênio','Nitrogênio','Hélio']],
+  ['Ciência','Qual é a velocidade da luz no vácuo?','300 mil km/s',['150 mil km/s','30 mil km/s','3 mil km/s']],
+  ['Animais','Qual é o maior mamífero do mundo?','Baleia-azul',['Elefante africano','Girafa','Hipopótamo']],
+  ['Animais','Quantos corações tem um polvo?','Três',['Um','Dois','Quatro']],
+  ['Animais','Qual ave não voa, mas nada muito bem?','Pinguim',['Coruja','Andorinha','Beija-flor']],
+  ['Animais','Como se chama o filhote do cavalo?','Potro',['Bezerro','Cordeiro','Cabrito']],
+  ['Animais','Qual animal tem a mordida mais forte entre os grandes felinos?','Onça-pintada',['Leão','Tigre','Leopardo']],
+  ['Brasil','Qual é a maior cidade do Brasil?','São Paulo',['Rio de Janeiro','Brasília','Salvador']],
+  ['Brasil','Em que ano o Brasil foi descoberto pelos portugueses?','1500',['1492','1550','1600']],
+  ['Brasil','Qual é o rio mais longo do Brasil?','Amazonas',['São Francisco','Paraná','Tocantins']],
+  ['Brasil','Qual estado brasileiro tem a maior área?','Amazonas',['Pará','Mato Grosso','Minas Gerais']],
+  ['Brasil','Qual é a capital do estado do Paraná?','Curitiba',['Londrina','Maringá','Ponta Grossa']],
+  ['Cinema','Quem dirigiu o filme Titanic?','James Cameron',['Steven Spielberg','Christopher Nolan','Ridley Scott']],
+  ['Cinema','Qual personagem diz: “Que a Força esteja com você”?','Obi-Wan Kenobi',['Darth Vader','Han Solo','Yoda']],
+  ['Cinema','Qual filme tem um leão chamado Simba?','O Rei Leão',['Madagascar','Zootopia','Vida de Inseto']],
+  ['Cinema','Quem interpretou o Coringa em O Cavaleiro das Trevas?','Heath Ledger',['Joaquin Phoenix','Jack Nicholson','Jared Leto']],
+  ['Esporte','Quantos jogadores de cada time entram em campo no futebol?','11',['9','10','12']],
+  ['Esporte','Em qual país nasceu o judô?','Japão',['China','Coreia do Sul','Tailândia']],
+  ['Esporte','Quantas argolas tem o símbolo olímpico?','5',['4','6','7']],
+  ['Esporte','Qual país sediou a Copa do Mundo de 2014?','Brasil',['Alemanha','África do Sul','Rússia']],
+  ['Música','Quantas cordas tem um violão comum?','6',['4','5','7']],
+  ['Música','Qual instrumento tem 88 teclas?','Piano',['Órgão','Acordeão','Harpa']],
+  ['Música','Quem compôs a Nona Sinfonia?','Beethoven',['Mozart','Bach','Chopin']],
+  ['Comida','De qual país é o sushi?','Japão',['China','Coreia do Sul','Tailândia']],
+  ['Comida','Qual ingrediente faz o pão crescer?','Fermento',['Sal','Açúcar','Vinagre']],
+  ['Comida','Qual fruta é conhecida como “rei das frutas” no Brasil?','Manga',['Abacaxi','Banana','Mamão']],
+  ['História','Quem pintou a Mona Lisa?','Leonardo da Vinci',['Michelangelo','Rafael','Rembrandt']],
+  ['História','Em que ano o homem pisou na Lua pela primeira vez?','1969',['1959','1979','1989']],
+  ['História','Qual civilização construiu as pirâmides de Gizé?','Egípcios',['Romanos','Astecas','Gregos']],
+  ['Tecnologia','O que significa a sigla WWW?','World Wide Web',['Web World Wide','World Web Window','Wide World Web']],
+  ['Tecnologia','Quantos bits tem um byte?','8',['4','16','32']],
+  ['Tecnologia','Quem fundou a Microsoft junto com Paul Allen?','Bill Gates',['Steve Jobs','Elon Musk','Jeff Bezos']],
+  ['Corpo humano','Qual é o maior órgão do corpo humano?','Pele',['Fígado','Coração','Pulmão']],
+  ['Corpo humano','Qual parte do olho controla a entrada de luz?','Íris',['Retina','Córnea','Cristalino']],
+  ['Natureza','Qual é a árvore símbolo do Brasil?','Pau-brasil',['Ipê','Jacarandá','Castanheira']],
+  ['Natureza','Qual fenômeno forma o arco-íris?','Refração da luz',['Eclipse','Aurora','Miragem']],
+  ['Espaço','Qual é o maior planeta do Sistema Solar?','Júpiter',['Saturno','Netuno','Terra']],
+  ['Espaço','Qual estrela é a mais próxima da Terra?','Sol',['Sirius','Próxima Centauri','Vega']],
+  ['Literatura','Quem escreveu Dom Casmurro?','Machado de Assis',['José de Alencar','Clarice Lispector','Guimarães Rosa']],
+  ['Literatura','Qual personagem viveu aventuras com Sancho Pança?','Dom Quixote',['Dom Juan','Fausto','Ulisses']],
+  ['Matemática','Quanto é 15% de 200?','30',['15','25','45']],
+  ['Matemática','Qual é a raiz quadrada de 144?','12',['14','16','24']],
+  ['Curiosidades','Qual é o metal líquido em temperatura ambiente?','Mercúrio',['Chumbo','Estanho','Zinco']],
+  ['Curiosidades','Quantas faces tem um dado comum?','6',['8','10','12']],
+  ['Curiosidades','Qual é a língua mais falada do mundo como língua materna?','Mandarim',['Inglês','Espanhol','Hindi']],
+  ['Curiosidades','Qual país tem o maior número de fusos horários?','França',['Rússia','Estados Unidos','China']],
+  ['Games','Qual personagem é um encanador de chapéu vermelho?','Mario',['Sonic','Link','Kirby']],
+  ['Games','Em qual jogo você constrói com blocos e enfrenta creepers?','Minecraft',['Roblox','Terraria','Fortnite']],
+  ['Games','Qual é o nome do ouriço azul da Sega?','Sonic',['Tails','Knuckles','Shadow']],
+];
+function shuffled(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+function publicGame(room) {
+  const g = room.game;
+  if (!g) return null;
+  if (g.id === 'quiz') {
+    return {
+      id: 'quiz', phase: g.phase, index: g.index, total: g.questions.length,
+      category: g.current?.[0] || '', question: g.current?.[1] || '',
+      options: g.options, correctIndex: g.phase === 'reveal' || g.phase === 'finished' ? g.correctIndex : null,
+      endsAt: g.endsAt, answeredCount: g.answers.size,
+      scores: [...g.scores.entries()].map(([playerId, score]) => ({ playerId, score }))
+        .sort((a, b) => b.score - a.score),
+      lastPoints: g.lastPoints,
+    };
+  }
+  return { id: g.id, phase: g.phase };
+}
+function quizNext(room) {
+  const g = room.game;
+  if (!g || g.id !== 'quiz') return;
+  g.index += 1;
+  if (g.index >= g.questions.length) {
+    g.phase = 'finished'; g.endsAt = null; broadcast(room); return;
+  }
+  g.current = g.questions[g.index];
+  const options = shuffled([g.current[2], ...g.current[3]]);
+  g.options = options;
+  g.correctIndex = options.indexOf(g.current[2]);
+  g.answers = new Map();
+  g.lastPoints = {};
+  g.phase = 'question';
+  g.startedAt = Date.now();
+  g.endsAt = Date.now() + 15000;
+  broadcast(room);
+  clearTimeout(g.timer);
+  g.timer = setTimeout(() => quizReveal(room), 15000);
+}
+function quizReveal(room) {
+  const g = room.game;
+  if (!g || g.id !== 'quiz' || g.phase !== 'question') return;
+  clearTimeout(g.timer);
+  g.phase = 'reveal';
+  g.endsAt = Date.now() + 4500;
+  broadcast(room);
+  g.timer = setTimeout(() => quizNext(room), 4500);
+}
+function startQuiz(room) {
+  const players = [...room.players.values()].filter((p) => p.connected);
+  if (!players.length) return false;
+  clearTimeout(room.game?.timer);
+  room.game = {
+    id: 'quiz', phase: 'question', index: -1,
+    questions: shuffled(QUIZ_BANK).slice(0, 10),
+    scores: new Map(players.map((p) => [p.id, 0])),
+    answers: new Map(), lastPoints: {}, options: [], correctIndex: null, current: null, timer: null, endsAt: null,
+  };
+  room.mode = 'game';
+  quizNext(room);
+  return true;
+}
 const GAME_IDS = new Set(GAMES.map((g) => g.id));
 const COLORS = ['#38bdf8', '#fbbf24', '#e879f9', '#22c55e', '#fb7185', '#a78bfa', '#f97316', '#2dd4bf', '#34d399', '#fb923c', '#c084fc', '#14b8a6', '#fda4af', '#60a5fa', '#a3e635', '#ec4899'];
 const SYMBOLS = ['▲', '●', '■', '◆', '★', '♥', '✦', '⬟'];
@@ -126,6 +257,8 @@ function roomState(room) {
     mode: room.mode,
     selectedGame: room.selectedGame,
     games: GAMES,
+    simpleGames: SIMPLE_GAMES,
+    game: publicGame(room),
     players,
     votes,
     readyCount: players.filter((p) => p.ready && p.connected).length,
@@ -151,7 +284,8 @@ function createRoom(hostSocket) {
     hostToken: crypto.randomUUID(),
     players: new Map(),
     mode: 'lobby',
-    selectedGame: 'kart',
+    selectedGame: 'quiz',
+    game: null,
     createdAt: Date.now(),
     emptySince: null,
   };
@@ -268,6 +402,17 @@ wss.on('connection', (ws) => {
       }
       if (message.type === 'tv:set-mode' && ['lobby', 'input-test', 'kart-race'].includes(message.mode)) {
         room.mode = message.mode;
+        if (message.mode === 'lobby') { clearTimeout(room.game?.timer); room.game = null; }
+        broadcast(room);
+      }
+      if (message.type === 'tv:start-game') {
+        if (room.selectedGame === 'quiz') startQuiz(room);
+        else if (room.selectedGame === 'kart') { room.mode = 'kart-race'; broadcast(room); }
+      }
+      if (message.type === 'tv:end-game') {
+        clearTimeout(room.game?.timer);
+        room.game = null;
+        room.mode = 'lobby';
         broadcast(room);
       }
       return;
@@ -275,6 +420,27 @@ wss.on('connection', (ws) => {
 
     const { room, player } = getPlayer(ws);
     if (!room || !player) return;
+
+    if (message.type === 'player:quiz-answer') {
+      const g = room.game;
+      const choice = Number(message.choice);
+      if (g?.id === 'quiz' && g.phase === 'question' && Number.isInteger(choice)
+        && choice >= 0 && choice < 4 && !g.answers.has(player.id)) {
+        g.answers.set(player.id, choice);
+        if (!g.scores.has(player.id)) g.scores.set(player.id, 0);
+        if (choice === g.correctIndex) {
+          const elapsed = Date.now() - g.startedAt;
+          const points = 500 + Math.max(0, Math.round(500 * (1 - elapsed / 15000)));
+          g.scores.set(player.id, g.scores.get(player.id) + points);
+          g.lastPoints[player.id] = points;
+        } else {
+          g.lastPoints[player.id] = 0;
+        }
+        broadcast(room);
+        const connected = [...room.players.values()].filter((p) => p.connected).length;
+        if (g.answers.size >= connected) setTimeout(() => quizReveal(room), 600);
+      }
+    }
 
     if (message.type === 'player:ready') {
       player.ready = Boolean(message.ready);

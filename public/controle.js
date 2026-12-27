@@ -37,6 +37,8 @@ const els = {
   joinPanel: document.querySelector('#joinPanel'),
   lobbyPanel: document.querySelector('#lobbyPanel'),
   testPanel: document.querySelector('#testPanel'),
+  gamePanel: document.querySelector('#gamePanel'),
+  gameContent: document.querySelector('#gameContent'),
   codeInput: document.querySelector('#codeInput'),
   nameInput: document.querySelector('#nameInput'),
   avatarOptions: document.querySelector('#avatarOptions'),
@@ -129,6 +131,47 @@ function showPanel(name) {
   els.joinPanel.classList.toggle('hidden', name !== 'join');
   els.lobbyPanel.classList.toggle('hidden', name !== 'lobby');
   els.testPanel.classList.toggle('hidden', name !== 'test');
+  els.gamePanel.classList.toggle('hidden', name !== 'game');
+}
+let quizChoice = null;
+let quizQuestionIndex = -1;
+function renderGamePanel() {
+  const g = state?.game;
+  if (!g || g.id !== 'quiz') { els.gameContent.innerHTML = ''; return; }
+  if (g.index !== quizQuestionIndex) { quizQuestionIndex = g.index; quizChoice = null; }
+  const symbols = ['▲', '●', '■', '◆'];
+  const colors = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];
+  const myScore = g.scores.find((row) => row.playerId === playerId)?.score || 0;
+  const myPoints = g.lastPoints[playerId];
+  if (g.phase === 'finished') {
+    const place = g.scores.findIndex((row) => row.playerId === playerId) + 1;
+    els.gameContent.innerHTML = `
+      <h2 class="game-title">${place === 1 ? '🏆 Você venceu!' : `Você ficou em ${place}º`}</h2>
+      <p class="hint center">Sua pontuação: <strong>${myScore}</strong></p>
+      <p class="hint center">Olhe para a TV para ver o pódio.</p>`;
+    return;
+  }
+  els.gameContent.innerHTML = `
+    <h2 class="game-title">Quiz Geral</h2>
+    <p class="hint center">Pergunta ${g.index + 1} de ${g.total} · seus pontos: <strong>${myScore}</strong></p>
+    <p class="quiz-phone-status">${g.phase === 'reveal'
+      ? (myPoints > 0 ? `✅ Acertou! +${myPoints}` : quizChoice === null ? '⏰ Sem resposta' : '❌ Não foi dessa vez')
+      : quizChoice === null ? 'Olhe para a TV e toque na resposta' : 'Resposta enviada! ✅'}</p>
+    <div class="quiz-buttons big">
+      ${symbols.map((symbol, i) => `
+        <button type="button" data-quiz-choice="${i}" style="background:${colors[i]}"
+          class="${quizChoice === i ? 'selected' : ''} ${g.phase === 'reveal' && i === g.correctIndex ? 'correct' : ''}"
+          ${g.phase !== 'question' || quizChoice !== null ? 'disabled' : ''}>${symbol}</button>`).join('')}
+    </div>`;
+  els.gameContent.querySelectorAll('[data-quiz-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (quizChoice !== null) return;
+      quizChoice = Number(button.dataset.quizChoice);
+      navigator.vibrate?.(30);
+      send({ type: 'player:quiz-answer', choice: quizChoice });
+      renderGamePanel();
+    });
+  });
 }
 
 function renderState(nextState) {
@@ -156,7 +199,8 @@ function renderState(nextState) {
   renderTestGame();
   document.querySelector('#testChips').classList.toggle('hidden', racing);
   document.querySelector('#testTitle').textContent = racing ? 'Kart do Sofá — corrida!' : document.querySelector('#testTitle').textContent;
-  showPanel(state.mode === 'input-test' || racing ? 'test' : 'lobby');
+  if (state.mode === 'game') { renderGamePanel(); showPanel('game'); }
+  else showPanel(state.mode === 'input-test' || racing ? 'test' : 'lobby');
 }
 
 function startPing() {
