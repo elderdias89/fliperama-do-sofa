@@ -100,7 +100,6 @@ function renderState(nextState) {
       <div class="player ${player.ready ? 'ready' : ''} ${player.connected ? '' : 'offline'}">
         <strong>${escapeHtml(player.name)}</strong>
         <div class="face" style="border-color:${player.color}"><img src="${window.MONSTER_AVATARS[player.avatar] || window.MONSTER_AVATARS['monstro-azul']}" alt=""></div>
-        <span class="player-body" style="background:${player.color}"></span>
       </div>`).join('');
   }
 

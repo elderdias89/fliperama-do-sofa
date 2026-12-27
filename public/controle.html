@@ -100,10 +100,13 @@
       </div>
 
       <div data-test-section="boliche" class="hidden">
-        <p class="hint center">Escolha posição e efeito, depois deslize rápido para cima na pista.</p>
-        <label>Posição inicial <input id="bowlPosition" type="range" min="-100" max="100" value="0"></label>
-        <label>Efeito <input id="bowlSpin" type="range" min="-100" max="100" value="0"></label>
-        <div id="bowlPad" class="bowl-pad"><span>🎳</span><small>deslize para cima</small></div>
+        <p class="hint center">Arraste a bola para o lado e deslize para cima. Deslize em curva para dar efeito.</p>
+        <div id="bowlPad" class="bowl-pad lane">
+          <div class="lane-pins">🎳</div>
+          <div class="lane-arrows">▲ ▲ ▲</div>
+          <span id="bowlBall" class="bowl-ball">●</span>
+          <small id="bowlHint">arraste a bola e deslize ↑</small>
+        </div>
       </div>
 
       <div data-test-section="desenha" class="hidden">

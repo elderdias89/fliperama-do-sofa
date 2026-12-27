@@ -400,29 +400,72 @@ bindHold(golfButton,
     setTimeout(() => { lab.shot = false; lab.power = 0; golfBar.style.width = '0%'; sendLab(); }, 900);
   });
 
-const bowlPosition = document.querySelector('#bowlPosition');
-const bowlSpin = document.querySelector('#bowlSpin');
-bowlPosition.addEventListener('input', () => { lab.position = Number(bowlPosition.value) / 100; sendLab(); });
-bowlSpin.addEventListener('input', () => { lab.spin = Number(bowlSpin.value) / 100; sendLab(); });
 const bowlPad = document.querySelector('#bowlPad');
-let bowlStart = null;
+const bowlBall = document.querySelector('#bowlBall');
+const bowlHint = document.querySelector('#bowlHint');
+let bowlGesture = null;
+function bowlPoint(event) {
+  const rect = bowlPad.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+    y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
+    time: performance.now(),
+  };
+}
+function placeBowlBall(x) {
+  bowlBall.style.left = `${8 + x * 84}%`;
+}
+placeBowlBall(0.5);
 bowlPad.addEventListener('pointerdown', (event) => {
   bowlPad.setPointerCapture(event.pointerId);
-  bowlStart = { y: event.clientY, time: performance.now() };
+  const point = bowlPoint(event);
+  bowlGesture = { points: [point], startX: point.x };
+  lab.position = Math.round((point.x * 2 - 1) * 100) / 100;
   lab.thrown = false;
+  placeBowlBall(point.x);
+  bowlHint.textContent = 'deslize para cima ↑';
+  sendLab();
+});
+bowlPad.addEventListener('pointermove', (event) => {
+  if (!bowlGesture) return;
+  const point = bowlPoint(event);
+  bowlGesture.points.push(point);
+  if (point.y > 0.72) {
+    // Ainda posicionando: bola acompanha o dedo na linha de falta.
+    lab.position = Math.round((point.x * 2 - 1) * 100) / 100;
+    bowlGesture.startX = point.x;
+    placeBowlBall(point.x);
+  }
 });
 bowlPad.addEventListener('pointerup', (event) => {
-  if (!bowlStart) return;
-  const dy = Math.max(0, bowlStart.y - event.clientY);
-  const dt = Math.max(80, performance.now() - bowlStart.time);
-  lab.throwPower = Math.max(10, Math.min(100, Math.round((dy / dt) * 90)));
+  if (!bowlGesture) return;
+  const points = bowlGesture.points;
+  const first = points.find((point) => point.y <= 0.72) || points[0];
+  const last = bowlPoint(event);
+  const dy = Math.max(0, first.y - last.y);
+  const dt = Math.max(70, last.time - first.time);
+  if (dy < 0.18) {
+    bowlHint.textContent = 'deslize para cima ↑';
+    bowlGesture = null;
+    sendLab();
+    return;
+  }
+  // Velocidade do deslize = força; desvio lateral = direção; curva do caminho = efeito.
+  lab.throwPower = Math.max(15, Math.min(100, Math.round((dy / dt) * 52000)));
+  const direction = Math.max(-1, Math.min(1, (last.x - bowlGesture.startX) * 2.4));
+  const mid = points[Math.floor(points.length / 2)] || last;
+  const straightMidX = bowlGesture.startX + (last.x - bowlGesture.startX) / 2;
+  lab.spin = Math.max(-1, Math.min(1, Math.round(((mid.x - straightMidX) * 4 + direction * 0.35) * 100) / 100));
+  lab.position = Math.round((bowlGesture.startX * 2 - 1) * 100) / 100;
   lab.thrown = true;
   els.steerLabel.textContent = `${lab.throwPower}%`;
-  bowlStart = null;
+  bowlHint.textContent = lab.spin > 0.18 ? 'efeito para a direita ↪' : lab.spin < -0.18 ? 'efeito para a esquerda ↩' : 'reta! ↑';
+  bowlGesture = null;
   sendLab();
   navigator.vibrate?.(45);
-  setTimeout(() => { lab.thrown = false; sendLab(); }, 1200);
+  setTimeout(() => { lab.thrown = false; bowlHint.textContent = 'arraste a bola e deslize ↑'; sendLab(); }, 1400);
 });
+bowlPad.addEventListener('pointercancel', () => { bowlGesture = null; });
 
 const drawCanvas = document.querySelector('#drawCanvas');
 const drawCtx = drawCanvas.getContext('2d');
