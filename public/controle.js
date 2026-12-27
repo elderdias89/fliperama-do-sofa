@@ -332,11 +332,352 @@ function renderStopPanel(g) {
     <p class="quiz-phone-status">${myPoints > 0 ? `⚡ +${myPoints} pontos!` : 'Nada dessa vez…'}</p>
     <p class="hint center">Olhe para a TV para ver as respostas.</p>`;
 }
+let desenhaRoundSeen = -1;
+let desenhaColor = '#1e293b';
+let drawStrokesPhone = [];
+function renderDesenhaPanel(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const myScore = g.scores.find((row) => row.playerId === playerId)?.score || 0;
+  const isDrawer = playerId === g.drawerId;
+  const head = `<h2 class="game-title">✏️ Desenha Aí</h2>
+    <p class="hint center">Rodada ${g.round} de ${g.totalRounds} · seus pontos: <strong>${myScore}</strong></p>`;
+  if (g.round !== desenhaRoundSeen) {
+    desenhaRoundSeen = g.round;
+    drawStrokesPhone = [];
+    delete els.gameContent.dataset.desenhaDraw;
+    delete els.gameContent.dataset.desenhaGuess;
+  }
+  if (g.phase === 'finished') {
+    const place = g.scores.findIndex((row) => row.playerId === playerId) + 1;
+    els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">${place === 1 ? '🏆 Você desenhou melhor!' : `Você ficou em ${place}º`}</p>`;
+    return;
+  }
+  if (g.phase === 'choose') {
+    if (!isDrawer) {
+      els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">✏️ ${nameOf(g.drawerId)} vai desenhar…</p>
+        <p class="hint center">Prepare os palpites!</p>`;
+      return;
+    }
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">Escolha o que desenhar:</p>
+      ${g.choices.map((word) => `<button type="button" class="contest-word" data-draw-word="${word}" style="text-align:center;font-size:22px;font-weight:800">${word}</button>`).join('')}`;
+    els.gameContent.querySelectorAll('[data-draw-word]').forEach((b) =>
+      b.addEventListener('click', () => send({ type: 'player:desenha-choose', word: b.dataset.drawWord })));
+    return;
+  }
+  if (g.phase === 'reveal') {
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">Era: <strong>${g.word}</strong></p>
+      <p class="hint center">Olhe para a TV!</p>`;
+    return;
+  }
+  if (isDrawer) {
+    if (els.gameContent.dataset.desenhaDraw === String(g.round)) return;
+    els.gameContent.dataset.desenhaDraw = String(g.round);
+    const colors = ['#1e293b', '#ef4444', '#f97316', '#facc15', '#22c55e', '#38bdf8', '#7c3aed', '#ec4899'];
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">Desenhe: <strong>${g.word}</strong></p>
+      <canvas id="phoneDrawCanvas" class="draw-canvas" width="900" height="620"></canvas>
+      <div class="draw-tools">
+        ${colors.map((c) => `<button type="button" class="draw-color ${c === desenhaColor ? 'active' : ''}" data-draw-color="${c}" style="background:${c}" aria-label="cor"></button>`).join('')}
+        <button type="button" class="ghost-button" id="drawUndo">Desfazer</button>
+        <button type="button" class="ghost-button" id="drawClear">Limpar</button>
+      </div>`;
+    const canvas = document.querySelector('#phoneDrawCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 11;
+    const redraw = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const stroke of drawStrokesPhone) {
+        ctx.strokeStyle = stroke.color;
+        ctx.beginPath();
+        stroke.points.forEach((pt, i) => {
+          const x = pt.x * canvas.width; const y = pt.y * canvas.height;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+    };
+    redraw();
+    let drawing = false; let current = null; let pending = [];
+    const pos = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+        y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)) };
+    };
+    const flush = () => {
+      if (pending.length > 1) send({ type: 'player:draw', points: pending, color: desenhaColor });
+      pending = pending.length ? [pending[pending.length - 1]] : [];
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      drawing = true; canvas.setPointerCapture(e.pointerId);
+      current = { color: desenhaColor, points: [pos(e)] };
+      drawStrokesPhone.push(current);
+      pending = [pos(e)];
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drawing || !current) return;
+      const pt = pos(e);
+      current.points.push(pt); pending.push(pt);
+      redraw();
+      if (pending.length >= 8) flush();
+    });
+    const stop = () => { if (drawing) { flush(); } drawing = false; current = null; };
+    canvas.addEventListener('pointerup', stop);
+    canvas.addEventListener('pointercancel', stop);
+    els.gameContent.querySelectorAll('[data-draw-color]').forEach((b) =>
+      b.addEventListener('click', () => {
+        desenhaColor = b.dataset.desenhaColor;
+        els.gameContent.querySelectorAll('[data-draw-color]').forEach((x) =>
+          x.classList.toggle('active', x === b));
+      }));
+    document.querySelector('#drawClear').addEventListener('click', () => {
+      drawStrokesPhone = []; redraw();
+      send({ type: 'player:draw', points: [], clear: true });
+    });
+    document.querySelector('#drawUndo').addEventListener('click', () => {
+      drawStrokesPhone.pop(); redraw();
+      send({ type: 'player:draw', points: [], clear: true });
+      for (const stroke of drawStrokesPhone) {
+        send({ type: 'player:draw', points: stroke.points.slice(0, 60), color: stroke.color });
+      }
+    });
+    return;
+  }
+  if (g.guessed.includes(playerId)) {
+    els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">🎉 Você acertou!</p>
+      <p class="hint center">${g.guessed.length} já acertaram. Olhe para a TV!</p>`;
+    return;
+  }
+  if (els.gameContent.dataset.desenhaGuess === String(g.round)
+    && document.querySelector('#guessInput')) {
+    const feed = document.querySelector('#guessFeed');
+    if (feed) feed.innerHTML = g.guesses.map((guess) =>
+      `<p class="${guess.correct ? 'correct' : ''}"><strong>${nameOf(guess.playerId)}:</strong> ${guess.text}</p>`).join('');
+    return;
+  }
+  els.gameContent.dataset.desenhaGuess = String(g.round);
+  els.gameContent.innerHTML = `${head}
+    <p class="quiz-phone-status">O que ${nameOf(g.drawerId)} está desenhando?</p>
+    <p class="desenha-hint" style="text-align:center">${g.hint}</p>
+    <div id="guessFeed" class="desenha-guesses">${g.guesses.map((guess) =>
+      `<p class="${guess.correct ? 'correct' : ''}"><strong>${nameOf(guess.playerId)}:</strong> ${guess.text}</p>`).join('')}</div>
+    <input id="guessInput" class="clue-input" maxlength="30" placeholder="Seu palpite…" autocomplete="off">
+    <button id="guessSend" class="primary-button big" type="button">Palpitar</button>`;
+  const sendGuess = () => {
+    const input = document.querySelector('#guessInput');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    navigator.vibrate?.(25);
+    send({ type: 'player:desenha-guess', text });
+  };
+  document.querySelector('#guessSend').addEventListener('click', sendGuess);
+  document.querySelector('#guessInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendGuess();
+  });
+}
+function renderImpostorPanel(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const myScore = g.scores.find((row) => row.playerId === playerId)?.score || 0;
+  const head = `<h2 class="game-title">👁️ Impostor</h2>
+    <p class="hint center">Rodada ${g.round} de ${g.totalRounds} · categoria: <strong>${g.category}</strong> · seus pontos: <strong>${myScore}</strong></p>`;
+  if (g.phase === 'finished') {
+    const place = g.scores.findIndex((row) => row.playerId === playerId) + 1;
+    els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">${place === 1 ? '🏆 Você venceu!' : `Você ficou em ${place}º`}</p>`;
+    return;
+  }
+  const secret = g.isImpostor
+    ? `<p class="quiz-phone-status">😈 Você é o impostor!</p><p class="hint center">Você só sabe a categoria. Blefe!</p>`
+    : `<p class="quiz-phone-status">A palavra é: <strong>${g.word}</strong></p>`;
+  if (g.phase === 'clue') {
+    if (g.myClue) {
+      els.gameContent.innerHTML = `${head}${secret}
+        <p class="hint center">Sua dica: “${g.myClue}” · ${g.clueCount} de ${g.playerCount} dicas</p>`;
+      return;
+    }
+    if (els.gameContent.dataset.impostorClue === String(g.round)
+      && document.querySelector('#impostorClue')) return;
+    els.gameContent.dataset.impostorClue = String(g.round);
+    els.gameContent.innerHTML = `${head}${secret}
+      <input id="impostorClue" class="clue-input" maxlength="24" placeholder="Sua dica em poucas palavras…" autocomplete="off">
+      <button id="impostorClueSend" class="primary-button big" type="button">Enviar dica</button>
+      <p class="hint center">Dica boa prova que você sabe, sem entregar para o impostor.</p>`;
+    document.querySelector('#impostorClueSend').addEventListener('click', () => {
+      const text = document.querySelector('#impostorClue').value.trim();
+      if (text) send({ type: 'player:impostor-clue', text });
+    });
+    return;
+  }
+  delete els.gameContent.dataset.impostorClue;
+  if (g.phase === 'vote') {
+    if (g.myVote) {
+      els.gameContent.innerHTML = `${head}${secret}
+        <p class="hint center">Você votou em ${nameOf(g.myVote)} · ${g.voteCount} de ${g.playerCount} votos</p>`;
+      return;
+    }
+    const others = g.scores.map((r) => r.playerId).filter((pid) => pid !== playerId);
+    els.gameContent.innerHTML = `${head}${secret}
+      <p class="quiz-phone-status">Quem é o impostor?</p>
+      ${others.map((pid) => {
+        const p = state.players.find((pl) => pl.id === pid);
+        return `<button type="button" class="vote-player" data-impostor-vote="${pid}">
+          <img src="${window.MONSTER_AVATARS[p?.avatar] || ''}" alt="">
+          <span>${nameOf(pid)}<br><small>“${g.clues[pid] || '…'}”</small></span></button>`;
+      }).join('')}`;
+    els.gameContent.querySelectorAll('[data-impostor-vote]').forEach((b) =>
+      b.addEventListener('click', () => {
+        navigator.vibrate?.(30);
+        send({ type: 'player:impostor-vote', target: b.dataset.impostorVote });
+      }));
+    return;
+  }
+  if (g.phase === 'guess') {
+    if (g.isImpostor) {
+      if (els.gameContent.dataset.impostorGuess === String(g.round)
+        && document.querySelector('#impostorGuess')) return;
+      els.gameContent.dataset.impostorGuess = String(g.round);
+      els.gameContent.innerHTML = `${head}
+        <p class="quiz-phone-status">Você foi pego! Qual era a palavra?</p>
+        <input id="impostorGuess" class="clue-input" maxlength="30" placeholder="Seu chute…" autocomplete="off">
+        <button id="impostorGuessSend" class="primary-button big" type="button">Chutar</button>`;
+      document.querySelector('#impostorGuessSend').addEventListener('click', () => {
+        const text = document.querySelector('#impostorGuess').value.trim();
+        if (text) send({ type: 'player:impostor-guess', text });
+      });
+    } else {
+      els.gameContent.innerHTML = `${head}
+        <p class="quiz-phone-status">Impostor pego! Ele vai chutar a palavra…</p>`;
+    }
+    return;
+  }
+  delete els.gameContent.dataset.impostorGuess;
+  const myPoints = g.lastPoints[playerId] || 0;
+  els.gameContent.innerHTML = `${head}
+    <p class="quiz-phone-status">${g.caught ? '🎉 Impostor pego!' : '😈 O impostor escapou!'}</p>
+    <p class="hint center">A palavra era <strong>${g.word}</strong> · impostor: ${nameOf(g.impostorId)}${myPoints ? ` · +${myPoints} pontos` : ''}</p>`;
+}
+function renderVelhaPanel(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const iAmPlayer = g.playerIds.includes(playerId);
+  const myMark = playerId === g.playerIds[0] ? '✕' : '○';
+  const status = g.phase === 'finished'
+    ? (g.winnerId === playerId ? '🏆 Você venceu a partida!' : `${nameOf(g.winnerId)} venceu a partida`)
+    : g.phase === 'round-end'
+      ? (g.winnerId ? (g.winnerId === playerId ? '🎉 Você venceu a rodada!' : `${nameOf(g.winnerId)} venceu a rodada`) : 'Empate!')
+      : !iAmPlayer ? `Assistindo: vez de ${nameOf(g.turnId)}`
+        : g.turnId === playerId ? 'Sua vez!' : `Vez de ${nameOf(g.turnId)}…`;
+  els.gameContent.innerHTML = `
+    <h2 class="game-title"># Jogo da Velha</h2>
+    <p class="hint center">${g.playerIds.map((pid, i) => `${nameOf(pid)} ${i === 0 ? '✕' : '○'} ${g.scores.find((r) => r.playerId === pid)?.score || 0}`).join(' · ')} · primeiro a 3</p>
+    <p class="quiz-phone-status">${status}</p>
+    <div class="velha-board phone">
+      ${g.board.map((cell, i) => `<button type="button" class="velha-cell ${g.winLine.includes(i) ? 'win' : ''} ${cell === 'X' ? 'x' : 'o'}" data-velha-cell="${i}" ${cell || g.phase !== 'playing' || g.turnId !== playerId ? 'disabled' : ''}>${cell === 'X' ? '✕' : cell === 'O' ? '○' : ''}</button>`).join('')}
+    </div>
+    ${iAmPlayer ? `<p class="hint center">Você é o ${myMark}</p>` : ''}`;
+  els.gameContent.querySelectorAll('[data-velha-cell]').forEach((b) =>
+    b.addEventListener('click', () => {
+      navigator.vibrate?.(25);
+      send({ type: 'player:velha-move', cell: Number(b.dataset.velhaCell) });
+    }));
+}
+let cartasWildIndex = null;
+function renderCartasPanel(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const myTurn = g.turnId === playerId && g.phase === 'playing';
+  const HEX = { vermelho: '#ef4444', azul: '#3b82f6', amarelo: '#eab308', verde: '#22c55e', preto: '#1e293b' };
+  const LABEL = { pular: '⊘', inverter: '⇄', curinga: '🌈' };
+  const playable = (card) => myTurn
+    && (card.color === 'preto' || card.color === g.currentColor || card.value === g.top.value);
+  const head = `<h2 class="game-title">🃏 Cartas Coloridas</h2>
+    <p class="hint center">Mesa: <strong>${LABEL[g.top.value] || g.top.value}</strong> · cor atual: <strong style="color:${HEX[g.currentColor]}">${g.currentColor}</strong></p>`;
+  if (g.phase === 'finished') {
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">${g.winnerId === playerId ? '🏆 Você venceu!' : `${nameOf(g.winnerId)} venceu`}</p>`;
+    return;
+  }
+  els.gameContent.innerHTML = `${head}
+    <p class="quiz-phone-status">${myTurn ? 'Sua vez! Toque numa carta' : `Vez de ${nameOf(g.turnId)}…`}</p>
+    <div class="hand-cards">
+      ${g.hand.map((card, i) => `<button type="button" class="hand-card" data-cartas-index="${i}"
+        style="--card:${HEX[card.color]}" ${playable(card) ? '' : 'disabled'}>${LABEL[card.value] || card.value}</button>`).join('')}
+    </div>
+    <div id="colorPicker"></div>
+    <button id="cartasDraw" class="primary-button big" type="button" ${myTurn ? '' : 'disabled'}>Comprar carta</button>
+    <p class="hint center">${g.hand.length === 1 ? 'UNO! 🎉' : `${g.hand.length} carta(s) na sua mão`}</p>`;
+  els.gameContent.querySelectorAll('[data-cartas-index]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const index = Number(b.dataset.cartasIndex);
+      const card = g.hand[index];
+      navigator.vibrate?.(25);
+      if (card.color === 'preto') {
+        cartasWildIndex = index;
+        document.querySelector('#colorPicker').innerHTML = `
+          <p class="hint center">Escolha a cor:</p>
+          <div class="color-picker">${['vermelho', 'azul', 'amarelo', 'verde'].map((c) =>
+            `<button type="button" data-wild-color="${c}" style="background:${HEX[c]}" aria-label="${c}"></button>`).join('')}</div>`;
+        document.querySelectorAll('[data-wild-color]').forEach((cb) =>
+          cb.addEventListener('click', () => {
+            send({ type: 'player:cartas-play', index: cartasWildIndex, color: cb.dataset.wildColor });
+            cartasWildIndex = null;
+          }));
+      } else {
+        send({ type: 'player:cartas-play', index });
+      }
+    }));
+  document.querySelector('#cartasDraw')?.addEventListener('click', () => {
+    navigator.vibrate?.(25);
+    send({ type: 'player:cartas-draw' });
+  });
+}
+function renderLudoPanel(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const myIndex = g.playerIds.indexOf(playerId);
+  const COLORS = ['#ef4444', '#22c55e', '#eab308', '#3b82f6'];
+  const DICE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  const head = `<h2 class="game-title">🎲 Ludo</h2>`;
+  if (g.phase === 'finished') {
+    els.gameContent.innerHTML = `${head}
+      <p class="quiz-phone-status">${g.winnerId === playerId ? '🏆 Você venceu!' : `${nameOf(g.winnerId)} venceu`}</p>`;
+    return;
+  }
+  if (myIndex < 0) {
+    els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">Assistindo… vez de ${nameOf(g.turnId)}</p>`;
+    return;
+  }
+  const myTurn = g.turnId === playerId;
+  const pawns = g.pawns[playerId] || [];
+  const pawnLabel = (pos) => (pos === -1 ? 'base' : pos === 57 ? 'casa 🏠' : `casa ${pos}`);
+  els.gameContent.innerHTML = `${head}
+    <p class="quiz-phone-status">${myTurn ? (g.phase === 'roll' ? 'Sua vez! Role o dado' : `Você tirou ${g.dice} — escolha o peão`) : `Vez de ${nameOf(g.turnId)}…`}</p>
+    <div class="dice-big">${g.dice ? DICE[g.dice] : '🎲'}</div>
+    ${myTurn && g.phase === 'roll' ? '<button id="ludoRoll" class="primary-button big" type="button">🎲 Rolar dado</button>' : ''}
+    <div class="pawn-choice">
+      ${pawns.map((pos, i) => `<button type="button" data-ludo-pawn="${i}" style="background:${COLORS[myIndex]}"
+        ${myTurn && g.phase === 'move' && g.movable.includes(i) ? '' : 'disabled'}>${i + 1}</button>`).join('')}
+    </div>
+    <p class="hint center">${pawns.map((pos, i) => `Peão ${i + 1}: ${pawnLabel(pos)}`).join(' · ')}</p>
+    <p class="hint center">${g.lastAction || ''}</p>`;
+  document.querySelector('#ludoRoll')?.addEventListener('click', () => {
+    navigator.vibrate?.([30, 30, 30]);
+    send({ type: 'player:ludo-roll' });
+  });
+  els.gameContent.querySelectorAll('[data-ludo-pawn]').forEach((b) =>
+    b.addEventListener('click', () => {
+      navigator.vibrate?.(25);
+      send({ type: 'player:ludo-move', pawn: Number(b.dataset.ludoPawn) });
+    }));
+}
 function renderGamePanel() {
   const g = state?.game;
   if (!g) { els.gameContent.innerHTML = ''; return; }
   if (g.id === 'devaneio') { renderDevaneioPanel(g); return; }
   if (g.id === 'stop') { renderStopPanel(g); return; }
+  if (g.id === 'desenha') { renderDesenhaPanel(g); return; }
+  if (g.id === 'impostor') { renderImpostorPanel(g); return; }
+  if (g.id === 'velha') { renderVelhaPanel(g); return; }
+  if (g.id === 'cartas') { renderCartasPanel(g); return; }
+  if (g.id === 'ludo') { renderLudoPanel(g); return; }
   if (g.id !== 'quiz') { els.gameContent.innerHTML = ''; return; }
   if (g.index !== quizQuestionIndex) { quizQuestionIndex = g.index; quizChoice = null; }
   const symbols = ['▲', '●', '■', '◆'];

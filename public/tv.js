@@ -78,7 +78,7 @@ function renderState(nextState) {
   els.roomCode.textContent = state.code;
   els.connectedCount.textContent = state.connectedCount;
   els.readyCount.textContent = state.readyCount;
-  const playable = ['quiz', 'kart', 'devaneio', 'stop'].includes(state.selectedGame);
+  const playable = ['quiz', 'kart', 'devaneio', 'stop', 'desenha', 'impostor', 'velha', 'cartas', 'ludo'].includes(state.selectedGame);
   els.playButton.classList.toggle('hidden', !(playable && state.mode === 'lobby'));
   const selectedName = state.games.find((g) => g.id === state.selectedGame)?.name || '';
   els.playButton.textContent = `▶ Jogar ${selectedName}`;
@@ -154,6 +154,11 @@ function renderGameStage() {
   if (!show) { els.gameStage.innerHTML = ''; return; }
   if (g.id === 'devaneio') { renderDevaneio(g); return; }
   if (g.id === 'stop') { renderStop(g); return; }
+  if (g.id === 'desenha') { renderDesenha(g); return; }
+  if (g.id === 'impostor') { renderImpostor(g); return; }
+  if (g.id === 'velha') { renderVelha(g); return; }
+  if (g.id === 'cartas') { renderCartas(g); return; }
+  if (g.id === 'ludo') { renderLudo(g); return; }
   if (g.id !== 'quiz') return;
   const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
   const avatarOf = (id) => {
@@ -416,6 +421,317 @@ function renderStop(g) {
   });
 }
 
+function renderDesenha(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const avatarOf = (id) => {
+    const p = state.players.find((pl) => pl.id === id);
+    return window.MONSTER_AVATARS[p?.avatar] || window.MONSTER_AVATARS['monstro-azul'];
+  };
+  const scoreboard = g.scores.map((row, i) => `
+    <div class="quiz-score-row ${i === 0 && row.score > 0 ? 'leader' : ''}">
+      <span>${i + 1}º</span><img src="${avatarOf(row.playerId)}" alt="">
+      <strong>${escapeHtml(nameOf(row.playerId))}</strong>
+      ${g.guessed.includes(row.playerId) ? '<em>✓</em>' : ''}
+      <b>${row.score}</b>
+    </div>`).join('');
+  let body = '';
+  if (g.phase === 'finished') {
+    body = `<h2 class="quiz-final">✏️ ${escapeHtml(nameOf(g.scores[0]?.playerId))} desenhou melhor!</h2>
+      <div class="quiz-scores final">${scoreboard}</div>
+      <div class="quiz-actions">
+        <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>
+        <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button>
+      </div>`;
+  } else if (g.phase === 'choose') {
+    body = `<div class="devaneio-center">
+      <img class="devaneio-avatar" src="${avatarOf(g.drawerId)}" alt="">
+      <h2>${escapeHtml(nameOf(g.drawerId))} vai desenhar…</h2>
+      <p>Escolhendo a palavra no celular</p></div>
+      <div class="quiz-scores">${scoreboard}</div>`;
+  } else {
+    body = `<div class="desenha-layout">
+      <canvas id="tvDrawCanvas" width="900" height="620"></canvas>
+      <div class="desenha-side">
+        <p class="desenha-hint">${g.phase === 'reveal' ? `Era: <strong>${escapeHtml(g.word || '')}</strong>` : escapeHtml(g.hint)}</p>
+        <p class="devaneio-hint">${g.phase === 'drawing' ? `<strong id="desenhaTimer">--</strong> · ` : ''}${g.guessed.length} acertaram</p>
+        <div class="desenha-guesses">${g.guesses.map((guess) =>
+          `<p class="${guess.correct ? 'correct' : ''}"><strong>${escapeHtml(nameOf(guess.playerId))}:</strong> ${escapeHtml(guess.text)}</p>`).join('')}</div>
+        <div class="quiz-scores">${scoreboard}</div>
+        ${g.phase === 'reveal' ? `<div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">${g.round >= g.totalRounds ? 'Ver o resultado' : 'Próximo desenho'}</button></div>` : ''}
+      </div>
+    </div>`;
+  }
+  els.gameStage.innerHTML = `
+    <div class="quiz-wrap">
+      <p class="quiz-eyebrow">Desenha Aí · rodada ${g.round} de ${g.totalRounds} · ${escapeHtml(nameOf(g.drawerId))} desenha</p>
+      ${body}
+      <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
+    </div>`;
+  redrawDrawCanvas();
+  if (g.phase === 'drawing') {
+    const deadline = Date.now() + (g.endsInMs || 60000);
+    const tick = () => {
+      const el = document.querySelector('#desenhaTimer');
+      if (el) el.textContent = `${Math.max(0, Math.ceil((deadline - Date.now()) / 1000))}s`;
+    };
+    tick();
+    gameTimerInterval = setInterval(tick, 250);
+  }
+  els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else if (button.dataset.gameAction === 'next') send({ type: 'tv:desenha-next' });
+      else send({ type: 'tv:end-game' });
+    });
+  });
+}
+
+function renderImpostor(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const avatarOf = (id) => {
+    const p = state.players.find((pl) => pl.id === id);
+    return window.MONSTER_AVATARS[p?.avatar] || window.MONSTER_AVATARS['monstro-azul'];
+  };
+  const scoreboard = g.scores.map((row, i) => `
+    <div class="quiz-score-row ${i === 0 && row.score > 0 ? 'leader' : ''}">
+      <span>${i + 1}º</span><img src="${avatarOf(row.playerId)}" alt="">
+      <strong>${escapeHtml(nameOf(row.playerId))}</strong>
+      ${g.phase === 'reveal' && g.lastPoints[row.playerId] ? `<em>+${g.lastPoints[row.playerId]}</em>` : ''}
+      <b>${row.score}</b>
+    </div>`).join('');
+  const clueCards = state.players.filter((p) => g.scores.some((r) => r.playerId === p.id)).map((p) => `
+    <div class="impostor-card ${g.phase !== 'clue' && g.phase !== 'vote' && p.id === g.impostorId ? 'impostor' : ''}">
+      <img src="${avatarOf(p.id)}" alt="">
+      <strong>${escapeHtml(p.name)}</strong>
+      <span>${g.clues[p.id] ? `“${escapeHtml(g.clues[p.id])}”` : '…'}</span>
+      ${g.votes && Object.values(g.votes).filter((v) => v === p.id).length
+        ? `<em>${Object.values(g.votes).filter((v) => v === p.id).length} voto(s)</em>` : ''}
+    </div>`).join('');
+  let body = '';
+  if (g.phase === 'finished') {
+    body = `<h2 class="quiz-final">👁️ ${escapeHtml(nameOf(g.scores[0]?.playerId))} venceu!</h2>
+      <div class="quiz-scores final">${scoreboard}</div>
+      <div class="quiz-actions">
+        <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>
+        <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button>
+      </div>`;
+  } else if (g.phase === 'clue') {
+    body = `<p class="devaneio-clue">Categoria: ${escapeHtml(g.category)}</p>
+      <h2 class="devaneio-title">Um de vocês não sabe a palavra…</h2>
+      <p class="devaneio-hint">${g.clueCount} de ${g.playerCount} dicas — cada um escreve uma dica no celular</p>
+      <div class="impostor-grid">${clueCards}</div>
+      <div class="quiz-scores">${scoreboard}</div>`;
+  } else if (g.phase === 'vote') {
+    body = `<p class="devaneio-clue">Categoria: ${escapeHtml(g.category)}</p>
+      <h2 class="devaneio-title">Quem é o impostor?</h2>
+      <p class="devaneio-hint">${g.voteCount} de ${g.playerCount} votos — votem no celular</p>
+      <div class="impostor-grid">${clueCards}</div>
+      <div class="quiz-scores">${scoreboard}</div>`;
+  } else if (g.phase === 'guess') {
+    body = `<h2 class="quiz-final">👁️ ${escapeHtml(nameOf(g.impostorId))} era o impostor!</h2>
+      <p class="devaneio-hint">Última chance: adivinhar a palavra no celular vale +2</p>
+      <div class="impostor-grid">${clueCards}</div>
+      <div class="quiz-scores">${scoreboard}</div>`;
+  } else {
+    body = `<h2 class="quiz-final">${g.caught ? '🎉 Impostor pego!' : '😈 O impostor escapou!'}</h2>
+      <p class="devaneio-clue">A palavra era: ${escapeHtml(g.word || '')}</p>
+      <p class="devaneio-hint">${escapeHtml(nameOf(g.impostorId))} era o impostor</p>
+      <div class="impostor-grid">${clueCards}</div>
+      <div class="quiz-scores">${scoreboard}</div>
+      <div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">${g.round >= g.totalRounds ? 'Ver o resultado' : 'Próxima rodada'}</button></div>`;
+  }
+  els.gameStage.innerHTML = `
+    <div class="quiz-wrap">
+      <p class="quiz-eyebrow">Impostor · rodada ${g.round} de ${g.totalRounds}</p>
+      ${body}
+      <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
+    </div>`;
+  els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else if (button.dataset.gameAction === 'next') send({ type: 'tv:impostor-next' });
+      else send({ type: 'tv:end-game' });
+    });
+  });
+}
+
+function renderVelha(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const avatarOf = (id) => {
+    const p = state.players.find((pl) => pl.id === id);
+    return window.MONSTER_AVATARS[p?.avatar] || window.MONSTER_AVATARS['monstro-azul'];
+  };
+  const scoreOf = (id) => g.scores.find((r) => r.playerId === id)?.score || 0;
+  const versus = g.playerIds.map((pid, i) => `
+    <div class="velha-player ${g.phase === 'playing' && g.turnId === pid ? 'turn' : ''}">
+      <img src="${avatarOf(pid)}" alt="">
+      <strong>${escapeHtml(nameOf(pid))}</strong>
+      <span class="velha-mark ${i === 0 ? 'x' : 'o'}">${i === 0 ? '✕' : '○'}</span>
+      <b>${scoreOf(pid)}</b>
+    </div>`).join('<span class="velha-vs">×</span>');
+  let status = '';
+  if (g.phase === 'playing') status = `Vez de ${escapeHtml(nameOf(g.turnId))}`;
+  else if (g.phase === 'round-end') status = g.winnerId ? `${escapeHtml(nameOf(g.winnerId))} venceu a rodada!` : 'Empate!';
+  else status = `🏆 ${escapeHtml(nameOf(g.winnerId))} venceu a partida!`;
+  els.gameStage.innerHTML = `
+    <div class="quiz-wrap">
+      <p class="quiz-eyebrow">Jogo da Velha · primeiro a 3</p>
+      <div class="velha-versus">${versus}</div>
+      <h2 class="devaneio-title">${status}</h2>
+      <div class="velha-board">
+        ${g.board.map((cell, i) => `<div class="velha-cell ${g.winLine.includes(i) ? 'win' : ''} ${cell === 'X' ? 'x' : 'o'}">${cell === 'X' ? '✕' : cell === 'O' ? '○' : ''}</div>`).join('')}
+      </div>
+      ${g.phase === 'round-end' ? '<div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">Próxima rodada</button></div>' : ''}
+      ${g.phase === 'finished' ? `<div class="quiz-actions">
+        <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>
+        <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button></div>` : ''}
+      <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
+    </div>`;
+  els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else if (button.dataset.gameAction === 'next') send({ type: 'tv:velha-next' });
+      else send({ type: 'tv:end-game' });
+    });
+  });
+}
+
+const CARD_HEX = { vermelho: '#ef4444', azul: '#3b82f6', amarelo: '#eab308', verde: '#22c55e', preto: '#1e293b' };
+const CARD_LABEL = { pular: '⊘', inverter: '⇄', curinga: '🌈' };
+function cardHtml(card, extra = '') {
+  return `<div class="playing-card ${extra}" style="--card:${CARD_HEX[card.color]}">
+    <span>${CARD_LABEL[card.value] || card.value}</span></div>`;
+}
+function renderCartas(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const avatarOf = (id) => {
+    const p = state.players.find((pl) => pl.id === id);
+    return window.MONSTER_AVATARS[p?.avatar] || window.MONSTER_AVATARS['monstro-azul'];
+  };
+  const players = g.playerIds.map((pid) => `
+    <div class="impostor-card ${g.phase === 'playing' && g.turnId === pid ? 'turn-card' : ''}">
+      <img src="${avatarOf(pid)}" alt="">
+      <strong>${escapeHtml(nameOf(pid))}</strong>
+      <span>${g.handCounts[pid]} carta(s)${g.handCounts[pid] === 1 ? ' · UNO!' : ''}</span>
+    </div>`).join('');
+  els.gameStage.innerHTML = `
+    <div class="quiz-wrap">
+      <p class="quiz-eyebrow">Cartas Coloridas</p>
+      ${g.phase === 'finished'
+        ? `<h2 class="quiz-final">🃏 ${escapeHtml(nameOf(g.winnerId))} venceu!</h2>`
+        : `<h2 class="devaneio-title">Vez de ${escapeHtml(nameOf(g.turnId))} ${g.direction === 1 ? '↻' : '↺'}</h2>`}
+      <div class="cartas-table">
+        <div class="playing-card deck"><span>🂠</span><small>${g.deckCount}</small></div>
+        ${cardHtml(g.top, 'top')}
+      </div>
+      <p class="devaneio-hint">Cor atual: <strong style="color:${CARD_HEX[g.currentColor]}">${g.currentColor}</strong>${g.lastAction ? ` · ${escapeHtml(g.lastAction)}` : ''}</p>
+      <div class="impostor-grid">${players}</div>
+      ${g.phase === 'finished' ? `<div class="quiz-actions">
+        <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>
+        <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button></div>` : ''}
+      <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
+    </div>`;
+  els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else send({ type: 'tv:end-game' });
+    });
+  });
+}
+
+const LUDO_PATH = [
+  [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
+  [1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],
+  [8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],
+  [13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0],
+];
+const LUDO_HOME = [
+  [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],
+  [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+  [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],
+  [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]],
+];
+const LUDO_BASES = [
+  [[1,1],[4,1],[1,4],[4,4]],
+  [[1,10],[4,10],[1,13],[4,13]],
+  [[10,10],[13,10],[10,13],[13,13]],
+  [[10,1],[13,1],[10,4],[13,4]],
+];
+const LUDO_COLORS = ['#ef4444', '#22c55e', '#eab308', '#3b82f6'];
+const LUDO_STARTS_TV = [0, 13, 26, 39];
+function renderLudo(g) {
+  const nameOf = (id) => state.players.find((p) => p.id === id)?.name || 'Jogador';
+  const avatarOf = (id) => {
+    const p = state.players.find((pl) => pl.id === id);
+    return window.MONSTER_AVATARS[p?.avatar] || window.MONSTER_AVATARS['monstro-azul'];
+  };
+  const cells = new Map();
+  const key = (x, y) => `${x},${y}`;
+  LUDO_PATH.forEach(([x, y], i) => cells.set(key(x, y), { type: 'path', index: i }));
+  LUDO_HOME.forEach((home, pi) => home.forEach(([x, y]) => cells.set(key(x, y), { type: 'home', player: pi })));
+  const pawnAt = new Map();
+  g.playerIds.forEach((pid, pi) => {
+    (g.pawns[pid] || []).forEach((pos, pawnIdx) => {
+      let xy;
+      if (pos === -1) xy = LUDO_BASES[pi][pawnIdx];
+      else if (pos <= 50) xy = LUDO_PATH[(LUDO_STARTS_TV[pi] + pos) % 52];
+      else if (pos <= 56) xy = LUDO_HOME[pi][pos - 51];
+      else xy = [7, 7];
+      const k = key(xy[0], xy[1]);
+      if (!pawnAt.has(k)) pawnAt.set(k, []);
+      pawnAt.get(k).push({ pi, pid });
+    });
+  });
+  let board = '';
+  for (let y = 0; y < 15; y += 1) {
+    for (let x = 0; x < 15; x += 1) {
+      const cell = cells.get(key(x, y));
+      const pawns = pawnAt.get(key(x, y)) || [];
+      let bg = 'transparent';
+      if (x < 6 && y < 6) bg = 'rgba(239,68,68,.25)';
+      else if (x < 6 && y > 8) bg = 'rgba(34,197,94,.25)';
+      else if (x > 8 && y > 8) bg = 'rgba(234,179,8,.25)';
+      else if (x > 8 && y < 6) bg = 'rgba(59,130,246,.25)';
+      else if (cell?.type === 'home') bg = LUDO_COLORS[cell.player];
+      else if (cell?.type === 'path') bg = '#e2e8f0';
+      if (x === 7 && y === 7) bg = '#fbbf24';
+      board += `<div class="ludo-cell" style="background:${bg}">
+        ${pawns.map((pawn) => `<span class="ludo-pawn" style="background:${LUDO_COLORS[pawn.pi]}"></span>`).join('')}
+      </div>`;
+    }
+  }
+  const players = g.playerIds.map((pid, pi) => `
+    <div class="impostor-card ${g.phase !== 'finished' && g.turnId === pid ? 'turn-card' : ''}">
+      <img src="${avatarOf(pid)}" alt="">
+      <strong>${escapeHtml(nameOf(pid))}</strong>
+      <span style="color:${LUDO_COLORS[pi]}">● ${(g.pawns[pid] || []).filter((pos) => pos === 57).length}/4 em casa</span>
+    </div>`).join('');
+  els.gameStage.innerHTML = `
+    <div class="quiz-wrap">
+      <p class="quiz-eyebrow">Ludo</p>
+      <h2 class="devaneio-title">${g.phase === 'finished'
+        ? `🎲 ${escapeHtml(nameOf(g.winnerId))} venceu!`
+        : `Vez de ${escapeHtml(nameOf(g.turnId))}${g.dice ? ` · dado: ${g.dice}` : ''}`}</h2>
+      <div class="ludo-layout">
+        <div class="ludo-board">${board}</div>
+        <div>
+          <p class="devaneio-hint">${escapeHtml(g.lastAction || 'Role o dado no celular')}</p>
+          <div class="impostor-grid">${players}</div>
+          ${g.phase === 'finished' ? `<div class="quiz-actions">
+            <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>
+            <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button></div>` : ''}
+        </div>
+      </div>
+      <button class="exit-race" data-game-action="exit" type="button">✕ Sair do jogo</button>
+    </div>`;
+  els.gameStage.querySelectorAll('[data-game-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
+      else send({ type: 'tv:end-game' });
+    });
+  });
+}
+
 const LAB_TITLES = {
   kart: 'Volante do Kart', arena: 'Joystick da Arena', golfe: 'Mira do Mini Golfe',
   boliche: 'Lançamento do Boliche', desenha: 'Desenha Aí', stop: 'Stop Relâmpago', quiz: 'Botões do Quiz',
@@ -552,6 +868,12 @@ function connect() {
       renderInput(message.input, player);
     }
     if (message.type === 'player:draw') {
+      if (state?.game?.id === 'desenha') {
+        if (message.clear) drawStrokes = [];
+        else if (message.points?.length > 1) drawStrokes.push({ points: message.points, color: message.color });
+        redrawDrawCanvas();
+        return;
+      }
       activeInputPlayerId = message.playerId;
       inputCount += 1;
       els.inputCount.textContent = inputCount;

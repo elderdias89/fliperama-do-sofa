@@ -137,6 +137,72 @@ function publicGame(room, playerId = null) {
       lastPoints: g.lastPoints,
     };
   }
+  if (g.id === 'ludo') {
+    return {
+      id: 'ludo', phase: g.phase, playerIds: g.playerIds,
+      pawns: Object.fromEntries(g.pawns), turnId: g.playerIds[g.turnIndex],
+      dice: g.dice, movable: g.movable, winnerId: g.winnerId,
+      lastAction: g.lastAction,
+      scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score })),
+      lastPoints: g.lastPoints,
+    };
+  }
+  if (g.id === 'cartas') {
+    return {
+      id: 'cartas', phase: g.phase, playerIds: g.playerIds,
+      hand: playerId ? (g.hands.get(playerId) || []) : [],
+      handCounts: Object.fromEntries([...g.hands.entries()].map(([pid, hand]) => [pid, hand.length])),
+      top: g.discard[g.discard.length - 1], currentColor: g.currentColor,
+      turnId: g.playerIds[g.turnIndex], direction: g.direction,
+      deckCount: g.deck.length, winnerId: g.winnerId, lastAction: g.lastAction,
+      scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score })),
+      lastPoints: g.lastPoints,
+    };
+  }
+  if (g.id === 'velha') {
+    return {
+      id: 'velha', phase: g.phase, round: g.round, board: g.board, turnId: g.turnId,
+      playerIds: g.playerIds, winnerId: g.winnerId, winLine: g.winLine,
+      scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score })),
+      lastPoints: g.lastPoints,
+    };
+  }
+  if (g.id === 'impostor') {
+    const showWord = g.phase === 'reveal' || g.phase === 'finished';
+    return {
+      id: 'impostor', phase: g.phase, round: g.round, totalRounds: g.totalRounds,
+      category: g.category,
+      word: showWord || (playerId && playerId !== g.impostorId) ? g.word : null,
+      isImpostor: playerId ? playerId === g.impostorId : false,
+      impostorId: showWord || g.phase === 'guess' ? g.impostorId : null,
+      clues: Object.fromEntries(g.clues), clueCount: g.clues.size,
+      votes: g.phase === 'reveal' || g.phase === 'guess' || g.phase === 'finished'
+        ? Object.fromEntries(g.votes) : {},
+      voteCount: g.votes.size, playerCount: g.playerIds.length,
+      myClue: playerId ? (g.clues.get(playerId) || null) : null,
+      myVote: playerId ? (g.votes.get(playerId) || null) : null,
+      accusedId: g.accusedId, caught: g.caught,
+      scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score }))
+        .sort((a, b) => b.score - a.score),
+      lastPoints: g.lastPoints,
+    };
+  }
+  if (g.id === 'desenha') {
+    const isDrawer = playerId === g.drawerId;
+    const hint = g.word ? [...g.word].map((ch, i) =>
+      (ch === '-' || ch === ' ' ? ch : (Date.now() - g.startedAt > 30000 && i === 0 ? ch : '_'))).join(' ') : '';
+    return {
+      id: 'desenha', phase: g.phase, round: g.round, totalRounds: g.totalRounds,
+      drawerId: g.drawerId,
+      choices: isDrawer && g.phase === 'choose' ? g.choices : [],
+      word: isDrawer || g.phase === 'reveal' || g.phase === 'finished' ? g.word : null,
+      hint, guessed: [...g.guessed], guesses: g.guesses.slice(-8),
+      endsAt: g.endsAt, endsInMs: g.endsAt ? Math.max(0, g.endsAt - Date.now()) : null,
+      scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score }))
+        .sort((a, b) => b.score - a.score),
+      lastPoints: g.lastPoints,
+    };
+  }
   if (g.id === 'devaneio') {
     return {
       id: 'devaneio', phase: g.phase, round: g.round, totalRounds: g.totalRounds,
@@ -260,6 +326,314 @@ function startStop(room) {
   };
   room.mode = 'game';
   stopRound(room);
+  return true;
+}
+const DRAW_WORDS = ['gato','cachorro','peixe','pássaro','cavalo','elefante','borboleta','tartaruga','cobra','aranha',
+'casa','carro','avião','barco','trem','bicicleta','ônibus','foguete','castelo','ponte',
+'sol','lua','estrela','nuvem','chuva','arco-íris','árvore','flor','montanha','praia',
+'banana','maçã','pizza','sorvete','bolo','ovo','queijo','cenoura','morango','abacaxi',
+'bola','violão','piano','tambor','livro','óculos','chapéu','sapato','guarda-chuva','relógio',
+'robô','fantasma','pirata','palhaço','super-herói','dinossauro','sereia','dragão','unicórnio','zumbi',
+'telefone','computador','televisão','geladeira','cadeira','mesa','cama','porta','janela','escada',
+'futebol','natação','skate','patins','pipa','balão','dado','xadrez','boliche','tênis'];
+function desenhaRound(room) {
+  const g = room.game;
+  g.drawerId = g.playerIds[(g.round - 1) % g.playerIds.length];
+  g.choices = shuffled(DRAW_WORDS).slice(0, 3);
+  g.word = null;
+  g.guessed = new Set();
+  g.guesses = [];
+  g.lastPoints = {};
+  g.phase = 'choose';
+  g.endsAt = null;
+  broadcast(room);
+}
+function desenhaReveal(room) {
+  const g = room.game;
+  if (!g || g.id !== 'desenha' || g.phase !== 'drawing') return;
+  clearTimeout(g.timer);
+  g.phase = 'reveal';
+  g.endsAt = null;
+  broadcast(room);
+}
+const IMPOSTOR_WORDS = [
+  ['Animal', 'elefante'], ['Animal', 'pinguim'], ['Animal', 'jacaré'], ['Animal', 'borboleta'],
+  ['Comida', 'pizza'], ['Comida', 'feijoada'], ['Comida', 'sorvete'], ['Comida', 'pipoca'],
+  ['Lugar', 'praia'], ['Lugar', 'escola'], ['Lugar', 'cinema'], ['Lugar', 'fazenda'],
+  ['Objeto', 'guarda-chuva'], ['Objeto', 'violão'], ['Objeto', 'geladeira'], ['Objeto', 'bicicleta'],
+  ['Profissão', 'bombeiro'], ['Profissão', 'dentista'], ['Profissão', 'piloto'], ['Profissão', 'professor'],
+  ['Natureza', 'vulcão'], ['Natureza', 'cachoeira'], ['Natureza', 'deserto'], ['Natureza', 'floresta'],
+  ['Transporte', 'avião'], ['Transporte', 'submarino'], ['Transporte', 'trem'], ['Transporte', 'helicóptero'],
+  ['Esporte', 'futebol'], ['Esporte', 'natação'], ['Esporte', 'skate'], ['Esporte', 'boxe'],
+];
+function impostorRound(room) {
+  const g = room.game;
+  const [category, word] = IMPOSTOR_WORDS[Math.floor(Math.random() * IMPOSTOR_WORDS.length)];
+  g.category = category;
+  g.word = word;
+  g.impostorId = g.playerIds[Math.floor(Math.random() * g.playerIds.length)];
+  g.clues = new Map();
+  g.votes = new Map();
+  g.lastPoints = {};
+  g.phase = 'clue';
+  broadcast(room);
+}
+function impostorReveal(room) {
+  const g = room.game;
+  if (!g || g.id !== 'impostor' || g.phase !== 'vote') return;
+  const counts = {};
+  for (const target of g.votes.values()) counts[target] = (counts[target] || 0) + 1;
+  const max = Math.max(0, ...Object.values(counts));
+  const accused = Object.keys(counts).filter((pid) => counts[pid] === max);
+  g.accusedId = accused.length === 1 ? accused[0] : null;
+  g.caught = g.accusedId === g.impostorId;
+  if (g.caught) {
+    for (const [pid, target] of g.votes) {
+      if (target === g.impostorId) {
+        g.scores.set(pid, (g.scores.get(pid) || 0) + 2);
+        g.lastPoints[pid] = 2;
+      }
+    }
+    g.phase = 'guess';
+  } else {
+    g.scores.set(g.impostorId, (g.scores.get(g.impostorId) || 0) + 3);
+    g.lastPoints[g.impostorId] = 3;
+    g.phase = 'reveal';
+  }
+  broadcast(room);
+}
+const VELHA_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function velhaWinner(board) {
+  for (const line of VELHA_LINES) {
+    const [a, b, c] = line;
+    if (board[a] && board[a] === board[b] && board[b] === board[c]) return { mark: board[a], line };
+  }
+  return board.every(Boolean) ? { mark: 'draw', line: [] } : null;
+}
+const CARD_COLORS = ['vermelho', 'azul', 'amarelo', 'verde'];
+function buildCardDeck() {
+  const deck = [];
+  for (const color of CARD_COLORS) {
+    deck.push({ color, value: '0' });
+    for (let n = 1; n <= 9; n += 1) {
+      deck.push({ color, value: String(n) }, { color, value: String(n) });
+    }
+    for (const action of ['pular', 'inverter', '+2']) {
+      deck.push({ color, value: action }, { color, value: action });
+    }
+  }
+  for (let i = 0; i < 4; i += 1) deck.push({ color: 'preto', value: 'curinga' }, { color: 'preto', value: '+4' });
+  return shuffled(deck);
+}
+function cartasAdvance(g, steps = 1) {
+  const n = g.playerIds.length;
+  g.turnIndex = ((g.turnIndex + g.direction * steps) % n + n) % n;
+}
+function cartasDraw(room, playerId, count) {
+  const g = room.game;
+  for (let i = 0; i < count; i += 1) {
+    if (!g.deck.length) {
+      const top = g.discard.pop();
+      g.deck = shuffled(g.discard);
+      g.discard = [top];
+    }
+    if (g.deck.length) g.hands.get(playerId).push(g.deck.pop());
+  }
+}
+const LUDO_STARTS = [0, 13, 26, 39];
+const LUDO_SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+function ludoGlobal(playerIndex, pos) {
+  if (pos < 0 || pos > 50) return null;
+  return (LUDO_STARTS[playerIndex] + pos) % 52;
+}
+function startLudo(room) {
+  const players = [...room.players.values()].filter((p) => p.connected);
+  if (players.length < 2) return false;
+  clearTimeout(room.game?.timer);
+  const chosen = players.slice(0, 4);
+  room.game = {
+    id: 'ludo', phase: 'roll', round: 1,
+    playerIds: chosen.map((p) => p.id),
+    pawns: new Map(chosen.map((p) => [p.id, [-1, -1, -1, -1]])),
+    turnIndex: 0, dice: null, movable: [], winnerId: null,
+    lastAction: '', scores: new Map(chosen.map((p) => [p.id, 0])),
+    lastPoints: {}, timer: null, endsAt: null,
+  };
+  room.mode = 'game';
+  broadcast(room);
+  return true;
+}
+function ludoRoll(room, playerId) {
+  const g = room.game;
+  if (!g || g.id !== 'ludo' || g.phase !== 'roll') return;
+  if (g.playerIds[g.turnIndex] !== playerId) return;
+  g.dice = 1 + Math.floor(Math.random() * 6);
+  const pawns = g.pawns.get(playerId);
+  g.movable = pawns.map((pos, i) => {
+    if (pos === 57) return null;
+    if (pos === -1) return g.dice === 6 ? i : null;
+    return pos + g.dice <= 57 ? i : null;
+  }).filter((v) => v !== null);
+  const name = [...room.players.values()].find((p) => p.id === playerId)?.name || 'Jogador';
+  g.lastAction = `${name} tirou ${g.dice}`;
+  if (!g.movable.length) {
+    g.lastAction += ' — sem movimento';
+    g.turnIndex = (g.turnIndex + 1) % g.playerIds.length;
+    g.phase = 'roll';
+  } else g.phase = 'move';
+  broadcast(room);
+}
+function ludoMove(room, playerId, pawnIndex) {
+  const g = room.game;
+  if (!g || g.id !== 'ludo' || g.phase !== 'move') return;
+  if (g.playerIds[g.turnIndex] !== playerId || !g.movable.includes(pawnIndex)) return;
+  const playerIndex = g.playerIds.indexOf(playerId);
+  const pawns = g.pawns.get(playerId);
+  pawns[pawnIndex] = pawns[pawnIndex] === -1 ? 0 : pawns[pawnIndex] + g.dice;
+  const name = [...room.players.values()].find((p) => p.id === playerId)?.name || 'Jogador';
+  let captured = false;
+  const global = ludoGlobal(playerIndex, pawns[pawnIndex]);
+  if (global !== null && !LUDO_SAFE.has(global)) {
+    g.playerIds.forEach((pid, idx) => {
+      if (pid === playerId) return;
+      const theirs = g.pawns.get(pid);
+      theirs.forEach((pos, i) => {
+        if (ludoGlobal(idx, pos) === global) { theirs[i] = -1; captured = true; }
+      });
+    });
+  }
+  g.lastAction = `${name} andou ${g.dice}${captured ? ' e capturou! 💥' : ''}${pawns[pawnIndex] === 57 ? ' — peão em casa! 🏠' : ''}`;
+  if (pawns.every((pos) => pos === 57)) {
+    g.phase = 'finished';
+    g.winnerId = playerId;
+    broadcast(room);
+    return;
+  }
+  if (g.dice !== 6 && !captured && pawns[pawnIndex] !== 57) {
+    g.turnIndex = (g.turnIndex + 1) % g.playerIds.length;
+  } else g.lastAction += ' — joga de novo';
+  g.dice = null;
+  g.movable = [];
+  g.phase = 'roll';
+  broadcast(room);
+}
+function startCartas(room) {
+  const players = [...room.players.values()].filter((p) => p.connected);
+  if (players.length < 2) return false;
+  clearTimeout(room.game?.timer);
+  const deck = buildCardDeck();
+  const hands = new Map(players.map((p) => [p.id, deck.splice(0, 7)]));
+  let first = deck.pop();
+  while (first.color === 'preto') { deck.unshift(first); first = deck.pop(); }
+  room.game = {
+    id: 'cartas', phase: 'playing', round: 1,
+    playerIds: players.map((p) => p.id), hands, deck, discard: [first],
+    currentColor: first.color, turnIndex: 0, direction: 1,
+    winnerId: null, lastAction: '', scores: new Map(players.map((p) => [p.id, 0])),
+    lastPoints: {}, timer: null, endsAt: null,
+  };
+  room.mode = 'game';
+  broadcast(room);
+  return true;
+}
+function cartasPlay(room, playerId, cardIndex, chosenColor) {
+  const g = room.game;
+  if (!g || g.id !== 'cartas' || g.phase !== 'playing') return;
+  if (g.playerIds[g.turnIndex] !== playerId) return;
+  const hand = g.hands.get(playerId);
+  const card = hand?.[cardIndex];
+  if (!card) return;
+  const top = g.discard[g.discard.length - 1];
+  const playable = card.color === 'preto' || card.color === g.currentColor || card.value === top.value;
+  if (!playable) return;
+  hand.splice(cardIndex, 1);
+  g.discard.push(card);
+  g.currentColor = card.color === 'preto'
+    ? (CARD_COLORS.includes(chosenColor) ? chosenColor : 'vermelho')
+    : card.color;
+  const name = room.players.get([...room.players.entries()].find(([, p]) => p.id === playerId)?.[0])?.name || 'Jogador';
+  g.lastAction = `${name} jogou ${card.value}${card.color === 'preto' ? ` e escolheu ${g.currentColor}` : ''}`;
+  if (!hand.length) {
+    g.phase = 'finished';
+    g.winnerId = playerId;
+    broadcast(room);
+    return;
+  }
+  if (card.value === 'pular') cartasAdvance(g, 2);
+  else if (card.value === 'inverter') {
+    g.direction *= -1;
+    cartasAdvance(g, g.playerIds.length === 2 ? 2 : 1);
+  } else if (card.value === '+2' || card.value === '+4') {
+    cartasAdvance(g, 1);
+    cartasDraw(room, g.playerIds[g.turnIndex], card.value === '+2' ? 2 : 4);
+    g.lastAction += ' — próximo compra e perde a vez';
+    cartasAdvance(g, 1);
+  } else cartasAdvance(g, 1);
+  broadcast(room);
+}
+function startVelha(room) {
+  const players = [...room.players.values()].filter((p) => p.connected);
+  if (players.length < 2) return false;
+  clearTimeout(room.game?.timer);
+  room.game = {
+    id: 'velha', phase: 'playing', round: 1,
+    playerIds: players.slice(0, 2).map((p) => p.id),
+    scores: new Map(players.slice(0, 2).map((p) => [p.id, 0])),
+    board: Array(9).fill(null), turnId: players[0].id,
+    winnerId: null, winLine: [], lastPoints: {}, timer: null, endsAt: null,
+  };
+  room.mode = 'game';
+  broadcast(room);
+  return true;
+}
+function velhaMove(room, playerId, cell) {
+  const g = room.game;
+  if (!g || g.id !== 'velha' || g.phase !== 'playing' || g.turnId !== playerId) return;
+  if (!Number.isInteger(cell) || cell < 0 || cell > 8 || g.board[cell]) return;
+  g.board[cell] = playerId === g.playerIds[0] ? 'X' : 'O';
+  const result = velhaWinner(g.board);
+  if (result) {
+    if (result.mark === 'draw') {
+      g.phase = 'round-end'; g.winnerId = null; g.winLine = [];
+    } else {
+      g.winnerId = result.mark === 'X' ? g.playerIds[0] : g.playerIds[1];
+      g.winLine = result.line;
+      g.scores.set(g.winnerId, (g.scores.get(g.winnerId) || 0) + 1);
+      g.phase = g.scores.get(g.winnerId) >= 3 ? 'finished' : 'round-end';
+    }
+  } else {
+    g.turnId = g.playerIds.find((pid) => pid !== playerId);
+  }
+  broadcast(room);
+}
+function startImpostor(room) {
+  const players = [...room.players.values()].filter((p) => p.connected);
+  if (players.length < 4) return false;
+  clearTimeout(room.game?.timer);
+  room.game = {
+    id: 'impostor', phase: 'clue', round: 1, totalRounds: 5,
+    playerIds: players.map((p) => p.id),
+    scores: new Map(players.map((p) => [p.id, 0])),
+    category: '', word: '', impostorId: null, clues: new Map(), votes: new Map(),
+    accusedId: null, caught: false, lastPoints: {}, timer: null, endsAt: null,
+  };
+  room.mode = 'game';
+  impostorRound(room);
+  return true;
+}
+function startDesenha(room) {
+  const players = [...room.players.values()].filter((p) => p.connected);
+  if (players.length < 3) return false;
+  clearTimeout(room.game?.timer);
+  room.game = {
+    id: 'desenha', phase: 'choose', round: 1, totalRounds: players.length,
+    playerIds: players.map((p) => p.id),
+    scores: new Map(players.map((p) => [p.id, 0])),
+    drawerId: null, choices: [], word: null, guessed: new Set(), guesses: [],
+    lastPoints: {}, timer: null, endsAt: null, startedAt: null,
+  };
+  room.mode = 'game';
+  desenhaRound(room);
   return true;
 }
 function startDevaneio(room) {
@@ -494,6 +868,81 @@ function scheduleBots(room) {
   const bots = [...room.players.values()].filter((p) => p.bot && p.connected);
   if (!bots.length) return;
   const acts = [];
+  if (g.id === 'ludo') {
+    for (const bot of bots) {
+      if (g.playerIds[g.turnIndex] === bot.id && g.phase === 'roll') acts.push(() => {
+        if (g.phase === 'roll' && g.playerIds[g.turnIndex] === bot.id) ludoRoll(room, bot.id);
+      });
+      if (g.playerIds[g.turnIndex] === bot.id && g.phase === 'move') acts.push(() => {
+        if (g.phase !== 'move' || g.playerIds[g.turnIndex] !== bot.id) return;
+        const pawns = g.pawns.get(bot.id);
+        const best = [...g.movable].sort((a, b) => pawns[b] - pawns[a])[0];
+        ludoMove(room, bot.id, best);
+      });
+    }
+  }
+  if (g.id === 'cartas' && g.phase === 'playing') {
+    for (const bot of bots) {
+      if (g.playerIds[g.turnIndex] === bot.id) acts.push(() => {
+        if (g.phase !== 'playing' || g.playerIds[g.turnIndex] !== bot.id) return;
+        const hand = g.hands.get(bot.id);
+        const top = g.discard[g.discard.length - 1];
+        const idx = hand.findIndex((c) => c.color === 'preto' || c.color === g.currentColor || c.value === top.value);
+        if (idx >= 0) {
+          const counts = {};
+          hand.forEach((c) => { if (c.color !== 'preto') counts[c.color] = (counts[c.color] || 0) + 1; });
+          const color = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'vermelho';
+          cartasPlay(room, bot.id, idx, color);
+        } else {
+          cartasDraw(room, bot.id, 1);
+          g.lastAction = `${bot.name} comprou uma carta`;
+          cartasAdvance(g, 1);
+          broadcast(room);
+        }
+      });
+    }
+  }
+  if (g.id === 'velha' && g.phase === 'playing') {
+    for (const bot of bots) {
+      if (g.turnId === bot.id) acts.push(() => {
+        if (g.phase !== 'playing' || g.turnId !== bot.id) return;
+        const empty = g.board.map((v, i) => (v ? null : i)).filter((v) => v !== null);
+        const mark = bot.id === g.playerIds[0] ? 'X' : 'O';
+        const foe = mark === 'X' ? 'O' : 'X';
+        const findWin = (m) => empty.find((cell) => {
+          const copy = [...g.board]; copy[cell] = m;
+          return velhaWinner(copy)?.mark === m;
+        });
+        const cell = findWin(mark) ?? findWin(foe) ?? (g.board[4] ? empty[Math.floor(Math.random() * empty.length)] : 4);
+        velhaMove(room, bot.id, cell);
+      });
+    }
+  }
+  if (g.id === 'impostor') {
+    for (const bot of bots) {
+      if (g.phase === 'clue' && !g.clues.has(bot.id)) acts.push(() => {
+        if (g.phase !== 'clue' || g.clues.has(bot.id)) return;
+        const generic = ['grande', 'legal', 'comum', 'conhecido', 'antigo', 'colorido'];
+        g.clues.set(bot.id, bot.id === g.impostorId
+          ? generic[Math.floor(Math.random() * generic.length)]
+          : ['lembra infância', 'todo mundo conhece', 'bem típico', 'fácil de imaginar'][Math.floor(Math.random() * 4)]);
+        if (g.clues.size >= g.playerIds.length) g.phase = 'vote';
+        broadcast(room);
+      });
+      if (g.phase === 'vote' && !g.votes.has(bot.id)) acts.push(() => {
+        if (g.phase !== 'vote' || g.votes.has(bot.id)) return;
+        const others = g.playerIds.filter((pid) => pid !== bot.id);
+        g.votes.set(bot.id, others[Math.floor(Math.random() * others.length)]);
+        if (g.votes.size >= g.playerIds.length) impostorReveal(room);
+        else broadcast(room);
+      });
+      if (g.phase === 'guess' && bot.id === g.impostorId) acts.push(() => {
+        if (g.phase !== 'guess') return;
+        g.phase = 'reveal';
+        broadcast(room);
+      });
+    }
+  }
   if (g.id === 'devaneio') {
     for (const bot of bots) {
       if (g.phase === 'clue' && bot.id === g.storytellerId) acts.push(() => {
@@ -524,6 +973,45 @@ function scheduleBots(room) {
         g.votes.set(bot.id, options[Math.floor(Math.random() * options.length)]);
         if (g.votes.size >= g.playerIds.length - 1) devaneioReveal(room);
         else broadcast(room);
+      });
+    }
+  }
+  if (g.id === 'desenha') {
+    for (const bot of bots) {
+      if (g.phase === 'choose' && bot.id === g.drawerId) acts.push(() => {
+        if (g.phase !== 'choose') return;
+        g.word = g.choices[0];
+        g.phase = 'drawing';
+        g.startedAt = Date.now();
+        g.endsAt = Date.now() + 60000;
+        wsSend(room.hostSocket, { type: 'player:draw', playerId: bot.id, points: [], clear: true });
+        // rabisco do bot
+        for (let k = 0; k < 5; k += 1) {
+          const pts = [];
+          let x = 0.2 + Math.random() * 0.6; let y = 0.2 + Math.random() * 0.6;
+          for (let i = 0; i < 12; i += 1) { pts.push({ x, y }); x += (Math.random() - 0.5) * 0.18; y += (Math.random() - 0.5) * 0.18; }
+          wsSend(room.hostSocket, { type: 'player:draw', playerId: bot.id, points: pts, color: bot.color });
+        }
+        broadcast(room);
+        clearTimeout(g.timer);
+        g.timer = setTimeout(() => desenhaReveal(room), 60000);
+      });
+      if (g.phase === 'drawing' && bot.id !== g.drawerId && !g.guessed.has(bot.id)) acts.push(() => {
+        if (g.phase !== 'drawing' || g.guessed.has(bot.id)) return;
+        if (Math.random() < 0.5) {
+          g.guessed.add(bot.id);
+          const points = 200;
+          g.scores.set(bot.id, (g.scores.get(bot.id) || 0) + points);
+          g.lastPoints[bot.id] = points;
+          g.scores.set(g.drawerId, (g.scores.get(g.drawerId) || 0) + 100);
+          g.lastPoints[g.drawerId] = (g.lastPoints[g.drawerId] || 0) + 100;
+          g.guesses.push({ playerId: bot.id, text: 'acertou! 🎉', correct: true });
+          broadcast(room);
+          if (g.guessed.size >= g.playerIds.length - 1) desenhaReveal(room);
+        } else {
+          g.guesses.push({ playerId: bot.id, text: DRAW_WORDS[Math.floor(Math.random() * DRAW_WORDS.length)], correct: false });
+          broadcast(room);
+        }
       });
     }
   }
@@ -566,7 +1054,6 @@ function scheduleBots(room) {
     acts.forEach((act, i) => setTimeout(() => { if (room.game === g) act(); }, i * 900));
   }, 1400);
 }
-
 function createRoom(hostSocket) {
   const code = makeRoomCode();
   const room = {
@@ -741,6 +1228,11 @@ wss.on('connection', (ws) => {
           broadcast(room);
         }
         else if (room.selectedGame === 'devaneio') startDevaneio(room);
+        else if (room.selectedGame === 'desenha') startDesenha(room);
+        else if (room.selectedGame === 'impostor') startImpostor(room);
+        else if (room.selectedGame === 'velha') startVelha(room);
+        else if (room.selectedGame === 'cartas') startCartas(room);
+        else if (room.selectedGame === 'ludo') startLudo(room);
         else if (room.selectedGame === 'stop') {
           room.mode = 'game';
           room.game = { id: 'stop', phase: 'setup', round: 1, totalRounds: 5,
@@ -750,6 +1242,31 @@ wss.on('connection', (ws) => {
           broadcast(room);
         }
         else if (room.selectedGame === 'kart') { room.mode = 'kart-race'; broadcast(room); }
+      }
+      if (message.type === 'tv:velha-next') {
+        const g = room.game;
+        if (g?.id === 'velha' && g.phase === 'round-end') {
+          g.round += 1;
+          g.board = Array(9).fill(null);
+          g.winnerId = null; g.winLine = [];
+          g.turnId = g.playerIds[g.round % 2];
+          g.phase = 'playing';
+          broadcast(room);
+        }
+      }
+      if (message.type === 'tv:impostor-next') {
+        const g = room.game;
+        if (g?.id === 'impostor' && g.phase === 'reveal') {
+          if (g.round >= g.totalRounds) { g.phase = 'finished'; broadcast(room); }
+          else { g.round += 1; impostorRound(room); }
+        }
+      }
+      if (message.type === 'tv:desenha-next') {
+        const g = room.game;
+        if (g?.id === 'desenha' && g.phase === 'reveal') {
+          if (g.round >= g.totalRounds) { g.phase = 'finished'; broadcast(room); }
+          else { g.round += 1; desenhaRound(room); }
+        }
       }
       if (message.type === 'tv:stop-next') {
         const g = room.game;
@@ -853,6 +1370,92 @@ wss.on('connection', (ws) => {
       }
     }
 
+    if (message.type === 'player:ludo-roll') ludoRoll(room, player.id);
+    if (message.type === 'player:ludo-move') ludoMove(room, player.id, Number(message.pawn));
+    if (message.type === 'player:cartas-play') {
+      cartasPlay(room, player.id, Number(message.index), message.color);
+    }
+    if (message.type === 'player:cartas-draw') {
+      const g = room.game;
+      if (g?.id === 'cartas' && g.phase === 'playing' && g.playerIds[g.turnIndex] === player.id) {
+        cartasDraw(room, player.id, 1);
+        g.lastAction = `${player.name} comprou uma carta`;
+        cartasAdvance(g, 1);
+        broadcast(room);
+      }
+    }
+    if (message.type === 'player:velha-move') {
+      velhaMove(room, player.id, Number(message.cell));
+    }
+    if (message.type === 'player:impostor-clue') {
+      const g = room.game;
+      const text = String(message.text || '').replace(/[<>]/g, '').trim().slice(0, 24);
+      if (g?.id === 'impostor' && g.phase === 'clue' && g.playerIds.includes(player.id)
+        && !g.clues.has(player.id) && text) {
+        g.clues.set(player.id, text);
+        if (g.clues.size >= g.playerIds.length) g.phase = 'vote';
+        broadcast(room);
+      }
+    }
+    if (message.type === 'player:impostor-vote') {
+      const g = room.game;
+      if (g?.id === 'impostor' && g.phase === 'vote' && g.playerIds.includes(player.id)
+        && g.playerIds.includes(message.target) && message.target !== player.id
+        && !g.votes.has(player.id)) {
+        g.votes.set(player.id, message.target);
+        if (g.votes.size >= g.playerIds.length) impostorReveal(room);
+        else broadcast(room);
+      }
+    }
+    if (message.type === 'player:impostor-guess') {
+      const g = room.game;
+      const text = String(message.text || '').trim().slice(0, 30);
+      if (g?.id === 'impostor' && g.phase === 'guess' && player.id === g.impostorId && text) {
+        if (normalizeWord(text) === normalizeWord(g.word)) {
+          g.scores.set(player.id, (g.scores.get(player.id) || 0) + 2);
+          g.lastPoints[player.id] = (g.lastPoints[player.id] || 0) + 2;
+          g.impostorGuessed = true;
+        }
+        g.phase = 'reveal';
+        broadcast(room);
+      }
+    }
+    if (message.type === 'player:desenha-choose') {
+      const g = room.game;
+      if (g?.id === 'desenha' && g.phase === 'choose' && player.id === g.drawerId
+        && g.choices.includes(message.word)) {
+        g.word = message.word;
+        g.phase = 'drawing';
+        g.startedAt = Date.now();
+        g.endsAt = Date.now() + 60000;
+        wsSend(room.hostSocket, { type: 'player:draw', playerId: player.id, points: [], clear: true });
+        broadcast(room);
+        clearTimeout(g.timer);
+        g.timer = setTimeout(() => desenhaReveal(room), 60000);
+      }
+    }
+    if (message.type === 'player:desenha-guess') {
+      const g = room.game;
+      const text = String(message.text || '').replace(/[<>]/g, '').trim().slice(0, 30);
+      if (g?.id === 'desenha' && g.phase === 'drawing' && player.id !== g.drawerId
+        && g.playerIds.includes(player.id) && !g.guessed.has(player.id) && text) {
+        if (normalizeWord(text) === normalizeWord(g.word)) {
+          g.guessed.add(player.id);
+          const elapsed = Date.now() - g.startedAt;
+          const points = 100 + Math.max(0, Math.round(400 * (1 - elapsed / 60000)));
+          g.scores.set(player.id, (g.scores.get(player.id) || 0) + points);
+          g.lastPoints[player.id] = points;
+          g.scores.set(g.drawerId, (g.scores.get(g.drawerId) || 0) + 100);
+          g.lastPoints[g.drawerId] = (g.lastPoints[g.drawerId] || 0) + 100;
+          g.guesses.push({ playerId: player.id, text: 'acertou! 🎉', correct: true });
+          broadcast(room);
+          if (g.guessed.size >= g.playerIds.length - 1) desenhaReveal(room);
+        } else {
+          g.guesses.push({ playerId: player.id, text, correct: false });
+          broadcast(room);
+        }
+      }
+    }
     if (message.type === 'player:stop-submit') {
       const g = room.game;
       if (g?.id === 'stop' && g.phase === 'writing' && g.playerIds.includes(player.id)
