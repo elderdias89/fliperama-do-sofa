@@ -73,7 +73,7 @@ function renderState(nextState) {
   els.playButton.classList.toggle('hidden', !(state.selectedGame === 'kart' && state.mode === 'lobby'));
   const racing = state.mode === 'kart-race';
   els.kartRace.classList.toggle('hidden', !racing);
-  if (racing && !window.KartRace.isRunning()) {
+  if (racing && window.KartRace && !window.KartRace.isRunning()) {
     els.raceResult.classList.add('hidden');
     window.KartRace.start(state.players, (sorted) => {
       els.raceResult.innerHTML = `<h2>🏁 Fim da corrida!</h2>` + sorted.map((r) =>
@@ -82,7 +82,7 @@ function renderState(nextState) {
       els.raceResult.classList.remove('hidden');
     });
   }
-  if (!racing && window.KartRace.isRunning()) window.KartRace.stop();
+  if (!racing && window.KartRace && window.KartRace.isRunning()) window.KartRace.stop();
   els.inputCard.classList.toggle('hidden', state.mode !== 'input-test');
   els.tvMain.classList.toggle('testing', state.mode === 'input-test');
 
@@ -257,7 +257,7 @@ function connect() {
       renderState(message.state);
     }
     if (message.type === 'player:input') {
-      window.KartRace.setInput(message.playerId, message.input);
+      if (window.KartRace) window.KartRace.setInput(message.playerId, message.input);
       activeInputPlayerId = message.playerId;
       inputCount += 1;
       els.inputCount.textContent = inputCount;

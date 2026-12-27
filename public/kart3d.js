@@ -970,6 +970,7 @@ window.KartRace = {
     requestAnimationFrame(frame);
   },
   stop() { running = false; },
+  isRunning() { return running; },
   setInput(playerId, input) { inputs[playerId] = input; },
   standings,
 };
