@@ -5,7 +5,7 @@ const TRACK_POINTS = [
   [0, -120], [70, -105], [105, -60], [80, -15], [110, 35], [75, 85],
   [15, 70], [-25, 105], [-80, 90], [-105, 35], [-70, -5], [-100, -55], [-55, -100],
 ];
-const ROAD_HALF = 9;
+const ROAD_HALF = 11.5;
 const MAX_SPEED = 46;
 const LAPS = 3;
 const BOT_NAMES = ['Bibo', 'Pipoca', 'Folhinha', 'Soneca', 'Estrela', 'Sardas', 'Maré', 'Asinha'];
@@ -16,7 +16,7 @@ const ITEM_ICON = { cogumelo: '🍄', banana: '🍌', casco: '🐢', estrela: '�
 let renderer; let scene; let curve; let trackLength = 1;
 let racers = []; let inputs = {}; let running = false; let countdown = 0;
 let raceTime = 0; let lastFrame = 0; let finished = false; let onFinish = null;
-let itemBoxes = []; let coins = []; let hazards = []; let clouds = []; let balloons = [];
+let itemBoxes = []; let coins = []; let hazards = []; let shells = []; let clouds = []; let balloons = [];
 let hud; let hudCtx;
 
 function mat(color, rough = 0.75) {
@@ -29,8 +29,9 @@ function roadTexture() {
   g.fillStyle = '#3f4756'; g.fillRect(0, 0, 256, 256);
   g.fillStyle = '#454e5e';
   for (let i = 0; i < 500; i += 1) g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-  g.fillStyle = '#f8fafc'; g.fillRect(10, 0, 7, 256); g.fillRect(239, 0, 7, 256);
-  g.fillStyle = '#facc15'; g.fillRect(124, 18, 8, 92);
+  g.fillStyle = '#f8fafc'; g.fillRect(8, 0, 8, 256); g.fillRect(240, 0, 8, 256);
+  g.fillStyle = 'rgba(0,0,0,.13)';
+  g.fillRect(58, 0, 26, 256); g.fillRect(172, 0, 26, 256);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
@@ -409,24 +410,7 @@ function buildScene() {
     }
   }
 
-  // Moedas
   coins = [];
-  const coinGeo = new THREE.CylinderGeometry(0.85, 0.85, 0.18, 20);
-  const coinMat = new THREE.MeshStandardMaterial({
-    color: 0xfbbf24, roughness: 0.25, metalness: 0.75, emissive: 0x8a5a00, emissiveIntensity: 0.35,
-  });
-  for (let i = 0; i < 42; i += 1) {
-    const u = i / 42 + 0.015;
-    const off = (i % 3 - 1) * 0.45;
-    const { pos, normal } = frameAt(u);
-    const coin = new THREE.Mesh(coinGeo, coinMat);
-    coin.rotation.x = Math.PI / 2;
-    coin.position.copy(pos).addScaledVector(normal, off * ROAD_HALF);
-    coin.position.y = 1.15;
-    coin.userData = { u, off, taken: 0 };
-    coins.push(coin);
-    scene.add(coin);
-  }
 }
 
 function buildKart(color, avatarId) {
@@ -530,7 +514,7 @@ function makeRacers(players) {
       speed: 0, lap: 1, place: i + 1,
       turboMeter: 60, item: null, coins: 0,
       boostTimer: 0, spinTimer: 0, starTimer: 0, itemTimer: 0,
-      prevItem: false, flash: '', flashTimer: 0, finishedAt: null,
+      prevItem: false, flash: '', flashTimer: 0, finishedAt: null, roulette: 0, lateralVel: 0,
       botLane: (i % 2 ? 3.4 : -3.4), laneTimer: 2 + i,
       camera: r.human ? new THREE.PerspectiveCamera(62, 1.6, 0.1, 600) : null,
     };
@@ -583,6 +567,7 @@ function update(dt) {
     r.starTimer = Math.max(0, r.starTimer - dt);
     r.spinTimer = Math.max(0, r.spinTimer - dt);
     r.flashTimer = Math.max(0, r.flashTimer - dt);
+    r.roulette = Math.max(0, (r.roulette || 0) - dt);
 
     let target = MAX_SPEED * (r.human ? 1 : r.skill);
     if (offRoad) target *= 0.48;
@@ -597,8 +582,12 @@ function update(dt) {
     const accel = target > r.speed ? MAX_SPEED * (r.turboOn ? 0.95 : 0.34) : MAX_SPEED * 1.05;
     r.speed += Math.sign(target - r.speed) * Math.min(Math.abs(target - r.speed), accel * dt);
     if (r.spinTimer <= 0 && !r.finishedAt) {
-      r.lateral += steer * dt * (7.5 + r.speed * 0.16);
+      const targetVel = steer * (6.2 + r.speed * 0.15);
+      r.lateralVel += (targetVel - r.lateralVel) * Math.min(1, dt * 6.5);
+      r.lateral += r.lateralVel * dt;
       r.lateral = Math.max(-ROAD_HALF - 5, Math.min(ROAD_HALF + 5, r.lateral));
+    } else {
+      r.lateralVel *= Math.max(0, 1 - dt * 4);
     }
     const before = r.progress;
     r.progress += r.speed * dt;
@@ -623,23 +612,17 @@ function update(dt) {
         if (box.position.distanceTo(r.worldPos) < 2.6) {
           box.userData.taken = 6;
           box.visible = false;
-          const roll = Math.random();
-          r.item = r.place <= 2
-            ? (roll < 0.45 ? 'banana' : roll < 0.8 ? 'cogumelo' : 'casco')
-            : (roll < 0.4 ? 'cogumelo' : roll < 0.7 ? 'casco' : roll < 0.9 ? 'banana' : 'estrela');
+          const pool = r.place <= 2
+            ? ['banana', 'cogumelo', 'casco', 'cogumelo']
+            : r.place <= 5
+              ? ['cogumelo', 'casco', 'banana', 'estrela', 'cogumelo']
+              : ['cogumelo', 'estrela', 'casco', 'cogumelo', 'estrela'];
+          r.item = pool[Math.floor(Math.random() * pool.length)];
+          r.roulette = 0.85;
           r.itemTimer = 1.2 + Math.random() * 2;
           r.flash = 'ITEM!'; r.flashTimer = 0.9;
           break;
         }
-      }
-    }
-    for (const coin of coins) {
-      if (coin.userData.taken > 0) continue;
-      if (coin.position.distanceTo(r.worldPos) < 2.1) {
-        coin.userData.taken = 9;
-        coin.visible = false;
-        r.coins += 1;
-        r.turboMeter = Math.min(100, r.turboMeter + 14);
       }
     }
 
@@ -654,7 +637,19 @@ function update(dt) {
       else if (r.item === 'casco') {
         const ahead = racers.filter((o) => o !== r && o.progress > r.progress)
           .sort((a, b) => a.progress - b.progress)[0];
-        if (ahead && ahead.starTimer <= 0) ahead.spinTimer = 1.5;
+        if (ahead) {
+          const shellMesh = new THREE.Group();
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.85, 18, 12), mat(0x22c55e, 0.35));
+          dome.scale.y = 0.72; dome.castShadow = true;
+          shellMesh.add(dome);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.18, 10, 20), mat(0xf8fafc, 0.4));
+          rim.rotation.x = Math.PI / 2;
+          shellMesh.add(rim);
+          shellMesh.position.copy(r.worldPos).addScaledVector(r.tangent, 3.4);
+          shellMesh.position.y = 0.75;
+          scene.add(shellMesh);
+          shells.push({ mesh: shellMesh, progress: r.progress + 3.4, lateral: ahead.lateral, targetId: ahead.id, life: 4 });
+        }
       }
       r.flash = { cogumelo: 'COGUMELO!', estrela: 'ESTRELA!', banana: 'BANANA!', casco: 'CASCO!' }[r.item];
       r.flashTimer = 1;
@@ -705,15 +700,38 @@ function update(dt) {
       box.position.y = 1.7 + Math.sin(raceTime * 3 + box.position.z) * 0.28;
     }
   }
-  for (const coin of coins) {
-    if (coin.userData.taken > 0) {
-      coin.userData.taken -= dt;
-      if (coin.userData.taken <= 0) coin.visible = true;
-    } else coin.rotation.z += dt * 4;
-  }
   for (const cloud of clouds) {
     cloud.position.x += dt * 1.6;
     if (cloud.position.x > 260) cloud.position.x = -260;
+  }
+  for (const hz of hazards) {
+    if (hz.mesh.userData.drop > 0) {
+      hz.mesh.userData.drop -= dt;
+      hz.mesh.position.y = 0.1 + Math.max(0, hz.mesh.userData.drop) * 5;
+      hz.mesh.rotation.y += dt * 9;
+    } else {
+      hz.mesh.position.y = 0.1;
+      hz.mesh.rotation.y += dt * 0.8;
+    }
+  }
+  for (let i = shells.length - 1; i >= 0; i -= 1) {
+    const shell = shells[i];
+    shell.progress += dt * 85;
+    const u = ((shell.progress / trackLength) % 1 + 1) % 1;
+    const fr = frameAt(u);
+    shell.mesh.position.copy(fr.pos).addScaledVector(fr.normal, shell.lateral);
+    shell.mesh.position.y = 0.75;
+    shell.mesh.rotation.y += dt * 12;
+    const target = racers.find((o) => o.id === shell.targetId);
+    if (!target || shell.progress >= target.progress - 1 || shell.life <= 0) {
+      if (target && target.starTimer <= 0 && shell.life > 0) {
+        target.spinTimer = 1.5;
+        target.flash = 'CASCO!'; target.flashTimer = 1;
+      }
+      scene.remove(shell.mesh);
+      shells.splice(i, 1);
+    }
+    shell.life -= dt;
   }
   balloons.forEach((b, i) => {
     b.position.y = b.userData.baseY + Math.sin(raceTime * 0.7 + i * 1.6) * 1.6;
@@ -736,7 +754,16 @@ function dropBanana(r) {
   const center = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 10), mat(0xfde68a, 0.5));
   center.position.y = 0.35;
   group.add(center);
-  group.position.copy(r.worldPos).addScaledVector(r.tangent, -4.2);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.95, 1.3, 28),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.06;
+  group.add(ring);
+  group.userData.drop = 0.45;
+  group.position.copy(r.worldPos).addScaledVector(r.tangent, -3.4);
+  group.scale.setScalar(1.9);
   group.position.y = 0.1;
   scene.add(group);
   hazards.push({ mesh: group, owner: r.id });
@@ -790,10 +817,14 @@ function drawHud(w, h, humans, views) {
     g.strokeStyle = r.item ? '#fbbf24' : 'rgba(255,255,255,.35)';
     g.lineWidth = 3; g.stroke();
     g.font = `${slot * 0.58}px system-ui`; g.textAlign = 'center';
-    g.fillText(ITEM_ICON[r.item] || '?', v.x + 14 + slot / 2, vy + 100 + slot * 0.74);
-    g.fillStyle = '#fbbf24';
-    g.font = `900 ${Math.max(15, v.h * 0.036)}px system-ui`;
-    g.fillText(`🪙 ${r.coins}`, v.x + 14 + slot / 2, vy + 100 + slot + v.h * 0.045);
+    const shownItem = r.roulette > 0
+      ? ['cogumelo', 'banana', 'casco', 'estrela'][Math.floor(performance.now() / 90) % 4]
+      : r.item;
+    g.fillText(ITEM_ICON[shownItem] || '?', v.x + 14 + slot / 2, vy + 100 + slot * 0.74);
+    g.fillStyle = '#cbd5e1';
+    g.font = `800 ${Math.max(12, v.h * 0.028)}px system-ui`;
+    g.textAlign = 'left';
+    g.fillText(r.item ? 'ITEM no celular' : 'pegue um ?', v.x + 14, vy + 100 + slot + v.h * 0.04);
     g.textAlign = 'left';
     // Turbo
     const barW = Math.min(230, v.w * 0.36);
@@ -903,7 +934,7 @@ function frame(now) {
     cam.updateProjectionMatrix();
     const back = r.worldPos.clone().addScaledVector(r.tangent, -13.5);
     back.y = 7.2;
-    cam.position.lerp(back, Math.min(1, dt * 7));
+    cam.position.lerp(back, Math.min(1, dt * 4.2));
     const look = r.worldPos.clone().addScaledVector(r.tangent, 16);
     look.y = 1.6;
     cam.lookAt(look);
@@ -935,7 +966,7 @@ window.KartRace = {
     hud = document.querySelector('#kartHud');
     hudCtx = hud.getContext('2d');
     buildScene();
-    hazards = [];
+    hazards = []; shells = [];
     racers = makeRacers(players);
     if (options.demo) {
       racers.forEach((r, i) => {
