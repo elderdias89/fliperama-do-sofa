@@ -309,13 +309,14 @@ function renderStopPanel(g) {
   if (g.phase === 'contest') {
     const others = g.scores.map((r) => r.playerId).filter((pid) => pid !== playerId);
     els.gameContent.innerHTML = `${head}
-      <p class="quiz-phone-status">Alguém inventou? Toque para contestar 🚫</p>
+      <p class="quiz-phone-status">🚫 contesta · ⚠️ fora do dicionário, toque para salvar 💾</p>
       ${others.map((pid) => `<p class="hint"><strong>${nameOf(pid)}</strong></p>
         ${g.categories.map((cat, i) => {
           const word = g.answers[pid]?.[i] || '—';
           const key = `${pid}:${i}`;
+          const suspect = (g.suspects || []).includes(key);
           return `<button type="button" class="contest-word ${stopContests.has(key) ? 'mine' : ''}" data-contest="${key}">
-            ${cat}: <strong>${word}</strong>${g.contestCounts[key] ? ` · 🚫${g.contestCounts[key]}` : ''}</button>`;
+            ${cat}: <strong>${word}</strong>${suspect ? ' ⚠️ fora do dicionário — toque para salvar 💾' : ''}${g.contestCounts[key] ? ` · ${suspect ? '💾' : '🚫'}${g.contestCounts[key]}` : ''}</button>`;
         }).join('')}`).join('')}`;
     els.gameContent.querySelectorAll('[data-contest]').forEach((b) =>
       b.addEventListener('click', () => {

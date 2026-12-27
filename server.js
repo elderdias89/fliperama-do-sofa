@@ -6,6 +6,19 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer, WebSocket } = require('ws');
 const QRCode = require('qrcode');
+const zlib = require('zlib');
+let PT_WORDS = new Set();
+try {
+  PT_WORDS = new Set(zlib.gunzipSync(Buffer.from(fs.readFileSync(path.join(__dirname, 'words-pt.b64'), 'utf8'), 'base64'))
+    .toString('utf8').split('\n'));
+} catch { /* sem dicionário, vale só a contestação */ }
+const STOP_PROPER = ['Nome', 'CEP', 'Marca', 'FNDS', 'Pessoa famosa', 'Carro'];
+function stopSuspect(category, word) {
+  if (!PT_WORDS.size) return false;
+  if (STOP_PROPER.some((c) => category.startsWith(c))) return false;
+  const first = normalizeWord(word).split(/\s+/)[0];
+  return first.length > 1 && !PT_WORDS.has(first);
+}
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -114,6 +127,9 @@ function publicGame(room, playerId = null) {
       answeredCount: g.answers.size, playerCount: g.playerIds.length,
       stopperId: g.stopperId,
       answers: g.phase === 'writing' ? {} : Object.fromEntries(g.answers),
+      suspects: g.phase === 'writing' ? [] : g.playerIds.flatMap((pid) =>
+        g.categories.map((cat, i) => (stopSuspect(cat, g.answers.get(pid)?.[i] || '') ? `${pid}:${i}` : null))
+          .filter(Boolean)),
       contestCounts: [...g.contests.values()].flatMap((set) => [...set])
         .reduce((acc, key) => { acc[key] = (acc[key] || 0) + 1; return acc; }, {}),
       scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score }))
@@ -211,7 +227,10 @@ function stopScore(room) {
       const w = normalizeWord(raw);
       const validLetter = w && w[0] === g.letter.toLowerCase() && w.length > 1;
       const contestVotes = [...g.contests.values()].filter((set) => set.has(`${pid}:${i}`)).length;
-      const contestedOut = contestVotes > Math.floor((g.playerIds.length - 1) / 2);
+      const suspect = stopSuspect(cat, raw);
+      const contestedOut = suspect
+        ? contestVotes <= Math.floor((g.playerIds.length - 1) / 2)
+        : contestVotes > Math.floor((g.playerIds.length - 1) / 2);
       if (!validLetter || contestedOut) continue;
       add(pid, counts[w] > 1 ? 5 : 10);
     }

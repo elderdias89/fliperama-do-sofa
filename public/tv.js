@@ -380,12 +380,13 @@ function renderStop(g) {
           ${g.categories.map((c, i) => {
             const word = g.answers[pid]?.[i] || '—';
             const contests = g.contestCounts[`${pid}:${i}`] || 0;
-            return `<td class="${contests ? 'contested' : ''}">${escapeHtml(word)}${contests ? ` <em>🚫${contests}</em>` : ''}</td>`;
+            const suspect = (g.suspects || []).includes(`${pid}:${i}`);
+            return `<td class="${contests ? 'contested' : ''}">${escapeHtml(word)}${suspect ? ' <em>⚠️</em>' : ''}${contests ? ` <em>${suspect ? '💾' : '🚫'}${contests}</em>` : ''}</td>`;
           }).join('')}
         </tr>`).join('')}
       </table>
       <p class="devaneio-hint">${g.phase === 'contest'
-        ? 'Alguém inventou palavra? Toque nela no celular para contestar!'
+        ? '⚠️ = não está no dicionário. Toque no celular: 🚫 contesta, 💾 salva a palavra!'
         : 'Única vale 10 · repetida vale 5 · STOP válido +5'}</p>
       <div class="quiz-scores">${scoreboard}</div>
       <div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">
