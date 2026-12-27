@@ -156,6 +156,13 @@ function renderDevaneioPanel(g) {
         <p class="hint center">Aguarde a dica aparecer na TV.</p>`;
       return;
     }
+    if (els.gameContent.dataset.devaneioClue === String(g.round)
+      && document.querySelector('#clueInput')) {
+      els.gameContent.querySelectorAll('[data-dream-card]').forEach((b) =>
+        b.classList.toggle('selected', Number(b.dataset.dreamCard) === devaneioChoice));
+      return;
+    }
+    els.gameContent.dataset.devaneioClue = String(g.round);
     els.gameContent.innerHTML = `${head}
       <p class="quiz-phone-status">Sua vez de sonhar! Escolha uma carta e uma dica vaga.</p>
       <div class="dream-hand">${g.hand.map((card) => `
@@ -173,6 +180,7 @@ function renderDevaneioPanel(g) {
     });
     return;
   }
+  delete els.gameContent.dataset.devaneioClue;
   if (g.phase === 'decoy') {
     if (isStoryteller || g.myCard !== null) {
       els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">“${g.clue}”</p>
