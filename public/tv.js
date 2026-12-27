@@ -66,7 +66,7 @@ function renderState(nextState) {
   els.roomCode.textContent = state.code;
   els.connectedCount.textContent = state.connectedCount;
   els.readyCount.textContent = state.readyCount;
-  els.modeButton.textContent = state.mode === 'input-test' ? 'Voltar ao hub' : 'Testar controle';
+  els.modeButton.textContent = state.mode === 'input-test' ? 'Voltar ao hub' : 'Testar os controles';
   els.inputCard.classList.toggle('hidden', state.mode !== 'input-test');
   els.tvMain.classList.toggle('testing', state.mode === 'input-test');
 
@@ -82,7 +82,7 @@ function renderState(nextState) {
     const votes = state.votes[game.id] || 0;
     return `
       <button class="cabinet ${game.id === state.selectedGame ? 'selected' : ''}" data-game="${game.id}" style="--game:${style.color}" type="button">
-        <span class="screen game-icon">${(window.GAME_ICONS || {})[id] || ''}</span>
+        <span class="screen game-icon">${(window.GAME_ICONS || {})[game.id] || ''}</span>
         <h2>${escapeHtml(game.name)}</h2>
         <p>${style.detail}</p>
         <span class="controls"><i></i><i></i><i></i></span>
