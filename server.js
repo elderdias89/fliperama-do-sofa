@@ -19,9 +19,9 @@ const GAMES = [
   { id: 'quiz', name: 'Quiz Geral' },
 ];
 const GAME_IDS = new Set(GAMES.map((g) => g.id));
-const COLORS = ['#38bdf8', '#fbbf24', '#e879f9', '#22c55e', '#fb7185', '#a78bfa', '#f97316', '#2dd4bf'];
+const COLORS = ['#38bdf8', '#fbbf24', '#e879f9', '#22c55e', '#fb7185', '#a78bfa', '#f97316', '#2dd4bf', '#34d399', '#fb923c', '#c084fc', '#14b8a6', '#fda4af', '#60a5fa', '#a3e635', '#ec4899'];
 const SYMBOLS = ['▲', '●', '■', '◆', '★', '♥', '✦', '⬟'];
-const AVATARS = ['monstro-azul', 'monstro-amarelo', 'monstro-rosa', 'monstro-verde', 'monstro-vermelho', 'monstro-roxo', 'monstro-laranja', 'monstro-turquesa'];
+const AVATARS = ['monstro-azul', 'monstro-amarelo', 'monstro-rosa', 'monstro-verde', 'monstro-vermelho', 'monstro-roxo', 'monstro-laranja', 'monstro-turquesa', 'monstro-asinha', 'monstro-reizinho', 'monstro-orelhudo', 'monstro-mergulho', 'monstro-florzinha', 'monstro-faisca', 'monstro-explorador', 'monstro-coracao'];
 function cleanAvatar(value, fallback = 'monstro-azul') {
   return AVATARS.includes(value) ? value : fallback;
 }

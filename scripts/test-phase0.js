@@ -78,9 +78,9 @@ async function main() {
     const tvSawPlayer = await waitFor(tv, (m) => m.type === 'room:state' && m.state.players.length === 1);
     assert.equal(tvSawPlayer.state.players[0].name, 'Elder');
 
-    send(phone, { type: 'player:vote', gameId: 'golfe' });
-    const voted = await waitFor(tv, (m) => m.type === 'room:state' && m.state.votes.golfe === 1);
-    assert.equal(voted.state.players[0].vote, 'golfe');
+    send(tv, { type: 'tv:select-game', gameId: 'golfe' });
+    const chosen = await waitFor(phone, (m) => m.type === 'room:state' && m.state.selectedGame === 'golfe');
+    assert.equal(chosen.state.selectedGame, 'golfe');
 
     send(phone, { type: 'player:ready', ready: true });
     const ready = await waitFor(tv, (m) => m.type === 'room:state' && m.state.readyCount === 1);
@@ -139,7 +139,7 @@ async function main() {
 
     tv.close();
     phone2.close();
-    console.log('Fase 0 OK: sala, entrada, voto, pronto, controles dos jogos, desenho, ping, QR e reconexão.');
+    console.log('Fase 0 OK: sala, entrada, escolha do anfitrião, pronto, controles dos jogos, desenho, ping, QR e reconexão.');
   } finally {
     server.kill('SIGTERM');
   }

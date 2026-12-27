@@ -1,6 +1,6 @@
 'use strict';
 
-const COLORS = ['#38bdf8', '#fbbf24', '#e879f9', '#22c55e', '#fb7185', '#a78bfa', '#f97316', '#2dd4bf'];
+const COLORS = ['#38bdf8', '#fbbf24', '#e879f9', '#22c55e', '#fb7185', '#a78bfa', '#f97316', '#2dd4bf', '#34d399', '#fb923c', '#c084fc', '#14b8a6', '#fda4af', '#60a5fa', '#a3e635', '#ec4899'];
 const SYMBOLS = ['▲', '●', '■', '◆', '★', '♥', '✦', '⬟'];
 const AVATARS = [
   { id: 'monstro-azul', name: 'Bibo', color: '#38bdf8' },
@@ -11,6 +11,14 @@ const AVATARS = [
   { id: 'monstro-roxo', name: 'Estrela', color: '#a78bfa' },
   { id: 'monstro-laranja', name: 'Sardas', color: '#f97316' },
   { id: 'monstro-turquesa', name: 'Maré', color: '#2dd4bf' },
+  { id: 'monstro-asinha', name: 'Asinha', color: '#34d399' },
+  { id: 'monstro-reizinho', name: 'Reizinho', color: '#fb923c' },
+  { id: 'monstro-orelhudo', name: 'Orelhudo', color: '#c084fc' },
+  { id: 'monstro-mergulho', name: 'Mergulho', color: '#14b8a6' },
+  { id: 'monstro-florzinha', name: 'Florzinha', color: '#fda4af' },
+  { id: 'monstro-faisca', name: 'Faísca', color: '#60a5fa' },
+  { id: 'monstro-explorador', name: 'Explorador', color: '#a3e635' },
+  { id: 'monstro-coracao', name: 'Coração', color: '#ec4899' },
 ];
 const avatarSrc = (id) => window.MONSTER_AVATARS[id] || window.MONSTER_AVATARS['monstro-azul'];
 const GAME_STYLE = {
@@ -31,8 +39,6 @@ const els = {
   testPanel: document.querySelector('#testPanel'),
   codeInput: document.querySelector('#codeInput'),
   nameInput: document.querySelector('#nameInput'),
-  colorOptions: document.querySelector('#colorOptions'),
-  symbolOptions: document.querySelector('#symbolOptions'),
   avatarOptions: document.querySelector('#avatarOptions'),
   joinButton: document.querySelector('#joinButton'),
   joinError: document.querySelector('#joinError'),
@@ -40,7 +46,7 @@ const els = {
   profileName: document.querySelector('#profileName'),
   profileMeta: document.querySelector('#profileMeta'),
   editProfile: document.querySelector('#editProfile'),
-  voteList: document.querySelector('#voteList'),
+  hostChoice: document.querySelector('#hostChoice'),
   readyButton: document.querySelector('#readyButton'),
   phoneWheel: document.querySelector('#phoneWheel'),
   phoneWheelSymbol: document.querySelector('#phoneWheelSymbol'),
@@ -100,19 +106,9 @@ function saveProfile() {
 }
 
 function renderOptions() {
-  els.colorOptions.innerHTML = COLORS.map((color) => `
-    <button type="button" data-color="${color}" class="${color === profile.color ? 'selected' : ''}" style="background:${color}" aria-label="Cor ${color}"></button>`).join('');
-  els.symbolOptions.innerHTML = SYMBOLS.map((symbol) => `
-    <button type="button" data-symbol="${symbol}" class="${symbol === profile.symbol ? 'selected' : ''}">${symbol}</button>`).join('');
   els.avatarOptions.innerHTML = AVATARS.map((avatar) => `
     <button type="button" data-avatar="${avatar.id}" class="${avatar.id === profile.avatar ? 'selected' : ''}" aria-label="Avatar ${avatar.name}"><img src="${avatarSrc(avatar.id)}" alt=""><span>${avatar.name}</span></button>`).join('');
 
-  els.colorOptions.querySelectorAll('[data-color]').forEach((button) => {
-    button.addEventListener('click', () => { profile.color = button.dataset.color; saveProfile(); renderOptions(); });
-  });
-  els.symbolOptions.querySelectorAll('[data-symbol]').forEach((button) => {
-    button.addEventListener('click', () => { profile.symbol = button.dataset.symbol; saveProfile(); renderOptions(); });
-  });
   els.avatarOptions.querySelectorAll('[data-avatar]').forEach((button) => {
     button.addEventListener('click', () => { profile.avatar = button.dataset.avatar; const chosen = AVATARS.find((a) => a.id === profile.avatar); if (chosen) profile.color = chosen.color; saveProfile(); renderOptions(); });
   });
@@ -147,26 +143,12 @@ function renderState(nextState) {
   els.profileAvatar.style.borderColor = player.color;
   els.profileName.textContent = player.name + (player.host ? ' · anfitrião' : '');
   els.profileMeta.textContent = `Sala ${state.code} · ${state.readyCount} pronto${state.readyCount === 1 ? '' : 's'}`;
-  els.phoneWheelSymbol.textContent = player.symbol;
-  els.phoneWheelSymbol.style.background = player.color;
+  els.phoneWheelSymbol.innerHTML = `<img src="${avatarSrc(player.avatar)}" alt="">`;
   els.readyButton.textContent = player.ready ? 'Pronto! Toque para cancelar' : 'Estou pronto';
   els.readyButton.classList.toggle('is-ready', player.ready);
 
-  els.voteList.innerHTML = state.games.map((game) => {
-    const style = GAME_STYLE[game.id];
-    return `
-      <button type="button" data-vote="${game.id}" class="${player.vote === game.id ? 'selected' : ''}" style="--game:${style.color}">
-        <span class="game-icon">${style.icon}</span>
-        <span><strong>${escapeHtml(game.name)}</strong><small>${style.detail}</small></span>
-        <b>${state.votes[game.id] || 0}</b>
-      </button>`;
-  }).join('');
-  els.voteList.querySelectorAll('[data-vote]').forEach((button) => {
-    button.addEventListener('click', () => {
-      send({ type: 'player:vote', gameId: button.dataset.vote });
-      navigator.vibrate?.(20);
-    });
-  });
+  const chosen = state.games.find((game) => game.id === state.selectedGame);
+  els.hostChoice.textContent = chosen ? `${GAME_STYLE[chosen.id].icon} ${chosen.name}` : 'Aguardando a escolha na TV…';
 
   if (player.testGame && player.testGame !== testGame && state.mode === 'input-test') {
     testGame = player.testGame;
@@ -272,7 +254,8 @@ function renderTestGame() {
   });
   els.testChips.innerHTML = Object.keys(TEST_TITLES).map((id) => {
     const style = GAME_STYLE[id];
-    return `<button type="button" data-test-game="${id}" class="${id === testGame ? 'selected' : ''}" style="--game:${style.color}">${style.icon}</button>`;
+    const short={kart:'Kart',arena:'Arena',golfe:'Golfe',boliche:'Boliche',desenha:'Desenha',stop:'Stop',quiz:'Quiz'}[id];
+    return `<button type="button" data-test-game="${id}" class="${id === testGame ? 'selected' : ''}" style="--game:${style.color}"><span>${style.icon}</span><small>${short}</small></button>`;
   }).join('');
   els.testChips.querySelectorAll('[data-test-game]').forEach((button) => {
     button.addEventListener('click', () => {

@@ -82,7 +82,6 @@ function renderState(nextState) {
     const votes = state.votes[game.id] || 0;
     return `
       <button class="cabinet ${game.id === state.selectedGame ? 'selected' : ''}" data-game="${game.id}" style="--game:${style.color}" type="button">
-        ${votes ? `<span class="vote-count">${votes}</span>` : ''}
         <span class="screen">${style.icon}</span>
         <h2>${escapeHtml(game.name)}</h2>
         <p>${style.detail}</p>
@@ -99,9 +98,9 @@ function renderState(nextState) {
   } else {
     els.players.innerHTML = state.players.map((player) => `
       <div class="player ${player.ready ? 'ready' : ''} ${player.connected ? '' : 'offline'}">
-        <div class="face" style="border-color:${player.color}"><img src="${window.MONSTER_AVATARS[player.avatar] || window.MONSTER_AVATARS['monstro-azul']}" alt=""><span class="face-symbol" style="background:${player.color}">${escapeHtml(player.symbol)}</span></div>
-        <span class="player-body" style="background:${player.color}"></span><strong>${escapeHtml(player.name)}${player.host ? ' ★' : ''}</strong>
-        <span>${player.connected ? (player.latencyMs == null ? 'conectado' : `${player.latencyMs} ms`) : 'reconectando…'}</span>
+        <strong>${escapeHtml(player.name)}</strong>
+        <div class="face" style="border-color:${player.color}"><img src="${window.MONSTER_AVATARS[player.avatar] || window.MONSTER_AVATARS['monstro-azul']}" alt=""></div>
+        <span class="player-body" style="background:${player.color}"></span>
       </div>`).join('');
   }
 
@@ -109,9 +108,8 @@ function renderState(nextState) {
     || state.players.find((player) => player.connected);
   if (active) {
     activeInputPlayerId = active.id;
-    els.inputPlayer.textContent = `${active.name} · ${active.symbol}`;
-    els.wheelSymbol.textContent = active.symbol;
-    els.wheelSymbol.style.background = active.color;
+    els.inputPlayer.textContent = active.name;
+    els.wheelSymbol.innerHTML = `<img src="${window.MONSTER_AVATARS[active.avatar] || window.MONSTER_AVATARS['monstro-azul']}" alt="">`;
     els.latency.textContent = active.latencyMs == null ? '-- ms' : `${active.latencyMs} ms`;
     renderInput(active.input, active);
   } else {
@@ -148,7 +146,7 @@ function renderInput(input = {}, player = null) {
   }
 
   const color = player?.color || '#38bdf8';
-  const symbol = escapeHtml(player?.symbol || '?');
+  const symbol = `<img src="${window.MONSTER_AVATARS[player?.avatar] || window.MONSTER_AVATARS['monstro-azul']}" alt="">`;
   if (game === 'arena') {
     const x = 50 + Number(input.joyX || 0) * 38;
     const y = 50 + Number(input.joyY || 0) * 38;
@@ -249,9 +247,8 @@ function connect() {
       els.inputCount.textContent = inputCount;
       const player = state?.players.find((p) => p.id === message.playerId);
       if (player) {
-        els.inputPlayer.textContent = `${player.name} · ${player.symbol}`;
-        els.wheelSymbol.textContent = player.symbol;
-        els.wheelSymbol.style.background = player.color;
+        els.inputPlayer.textContent = player.name;
+        els.wheelSymbol.innerHTML = `<img src="${window.MONSTER_AVATARS[player.avatar] || window.MONSTER_AVATARS['monstro-azul']}" alt="">`;
       }
       renderInput(message.input, player);
     }
@@ -261,7 +258,7 @@ function connect() {
       els.inputCount.textContent = inputCount;
       const player = state?.players.find((p) => p.id === message.playerId);
       if (player) {
-        els.inputPlayer.textContent = `${player.name} · ${player.symbol}`;
+        els.inputPlayer.textContent = player.name;
         renderInput({ game: 'desenha' }, player);
       }
       if (message.clear) drawStrokes = [];
