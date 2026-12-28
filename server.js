@@ -1093,7 +1093,92 @@ function wsSend(ws, message) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
 }
 
+
+const TURN_LIMIT_MS = 60000;
+function turnKey(g) {
+  if (!g) return null;
+  const active = ['cartas','velha','impostor','devaneio','telefone','decrypto','desenha'];
+  if (!active.includes(g.id)) return null;
+  if (['finished','reveal','round-end','setup'].includes(g.phase)) return null;
+  return [g.id, g.phase, g.round || 0, g.step || 0, g.turnIndex ?? '', g.turnId || '',
+    g.clueRound || '', g.storytellerId || '', g.drawerId || ''].join(':');
+}
+function forceTurn(room) {
+  const g = room.game;
+  if (!g) return;
+  const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  if (g.id === 'cartas' && g.phase === 'playing') {
+    const pid = g.playerIds[g.turnIndex];
+    cartasDraw(room, pid, 1);
+    g.drewThisTurn = false;
+    g.lastAction = 'Tempo esgotado: comprou e passou a vez';
+    cartasAdvance(g, 1);
+  } else if (g.id === 'velha' && g.phase === 'playing') {
+    const empty = g.board.map((v, i) => (v ? null : i)).filter((v) => v !== null);
+    if (empty.length) { velhaMove(room, g.turnId, rand(empty)); return; }
+  } else if (g.id === 'impostor' && g.phase === 'clue') {
+    for (const pid of g.playerIds) {
+      const list = g.clues.get(pid) || [];
+      while (list.length < (g.clueRound || 1)) list.push('sem dica');
+      g.clues.set(pid, list);
+    }
+    g.phase = 'vote';
+  } else if (g.id === 'impostor' && g.phase === 'vote') {
+    for (const pid of g.playerIds) if (!g.votes.has(pid)) g.votes.set(pid, rand(g.playerIds.filter((x) => x !== pid)));
+    impostorReveal(room); return;
+  } else if (g.id === 'devaneio' && g.phase === 'clue') {
+    const hand = g.hands.get(g.storytellerId) || [];
+    if (hand.length) { g.played.set(g.storytellerId, [hand[0]]); g.clue = g.clue || 'sonho'; g.phase = 'decoy'; }
+  } else if (g.id === 'devaneio' && g.phase === 'decoy') {
+    const need = g.playerIds.length === 3 ? 2 : 1;
+    for (const pid of g.playerIds) if (pid !== g.storytellerId && !(g.played.get(pid) || []).length) {
+      g.played.set(pid, (g.hands.get(pid) || []).slice(0, need));
+    }
+    g.table = shuffled([...g.played.values()].flat());
+    g.phase = 'vote';
+    broadcast(room); return;
+  } else if (g.id === 'devaneio' && g.phase === 'vote') {
+    for (const pid of g.playerIds) if (pid !== g.storytellerId && !g.votes.has(pid)) {
+      const options = (g.table || []).filter((c) => !(g.played.get(pid) || []).includes(c));
+      if (options.length) g.votes.set(pid, rand(options));
+    }
+    devaneioReveal(room); return;
+  } else if (g.id === 'telefone' && g.phase === 'playing') {
+    for (const pid of g.playerIds) if (!g.submitted.has(pid)) telefoneSubmit(room, pid, { text: 'sem ideia', strokes: [] });
+    return;
+  } else if (g.id === 'decrypto' && g.phase === 'clues') {
+    for (let t = 0; t < 2; t += 1) if (!g.clues[t]) g.clues[t] = ['tempo','esgotado','dica'];
+    decryptoAdvance(room); return;
+  } else if (g.id === 'decrypto' && g.phase === 'intercept') {
+    for (let t = 0; t < 2; t += 1) if (!g.intercept[t]) g.intercept[t] = decryptoCode();
+    decryptoAdvance(room); return;
+  } else if (g.id === 'decrypto' && g.phase === 'own') {
+    for (let t = 0; t < 2; t += 1) if (!g.own[t]) g.own[t] = decryptoCode();
+    decryptoAdvance(room); return;
+  } else if (g.id === 'desenha' && g.phase === 'choose') {
+    g.word = g.choices?.[0];
+    g.phase = 'drawing';
+    g.startedAt = Date.now();
+    g.endsAt = Date.now() + 60000;
+    clearTimeout(g.timer);
+    g.timer = setTimeout(() => desenhaReveal(room), 60000);
+    broadcast(room); return;
+  } else return;
+  broadcast(room);
+}
+function armTurnTimer(room) {
+  const g = room.game;
+  const key = turnKey(g);
+  if (!key) { clearTimeout(room.turnTimer); room.turnKey = null; return; }
+  if (room.turnKey === key) return;
+  room.turnKey = key;
+  clearTimeout(room.turnTimer);
+  if (g) g.turnEndsAt = Date.now() + TURN_LIMIT_MS;
+  room.turnTimer = setTimeout(() => { room.turnKey = null; forceTurn(room); }, TURN_LIMIT_MS);
+}
+
 function broadcast(room) {
+  armTurnTimer(room);
   wsSend(room.hostSocket, { type: 'room:state', state: roomState(room) });
   for (const player of room.players.values()) {
     wsSend(player.socket, { type: 'room:state', state: roomState(room, player.id) });
