@@ -1097,7 +1097,7 @@ function wsSend(ws, message) {
 const TURN_LIMIT_MS = 60000;
 function turnKey(g) {
   if (!g) return null;
-  const active = ['cartas','velha','impostor','devaneio','telefone','decrypto','desenha'];
+  const active = ['cartas'];
   if (!active.includes(g.id)) return null;
   if (['finished','reveal','round-end','setup'].includes(g.phase)) return null;
   return [g.id, g.phase, g.round || 0, g.step || 0, g.turnIndex ?? '', g.turnId || '',
