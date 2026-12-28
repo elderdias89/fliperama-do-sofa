@@ -1022,9 +1022,9 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/qr') {
       const text = String(url.searchParams.get('text') || '').slice(0, 512);
       if (!text) return sendJson(res, 400, { error: 'text é obrigatório' });
-      const svg = await QRCode.toString(text, { type: 'svg', margin: 1, width: 320 });
-      res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end(svg);
+      const png = await QRCode.toBuffer(text, { type: 'png', margin: 1, width: 480 });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' });
+      return res.end(png);
     }
 
     let pathname = decodeURIComponent(url.pathname);
