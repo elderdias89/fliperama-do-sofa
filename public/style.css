@@ -720,3 +720,16 @@ legend { margin-bottom: 9px; font-weight: 900; }
   box-shadow:0 6px 16px rgba(0,0,0,.35);
 }
 .cabinet{position:relative}
+/* Selecionado em relevo, demais alinhados */
+.cabinets{align-items:center}
+.cabinet{transform:none}
+.cabinet:hover{transform:translateY(-4px)}
+.cabinet.selected{
+  transform:scale(1.12);
+  border:3px solid #fff;
+  outline:3px solid var(--game);
+  outline-offset:2px;
+  box-shadow:0 30px 55px rgba(0,0,0,.55),0 0 50px color-mix(in srgb,var(--game) 90%,transparent);
+  z-index:5;
+}
+.cabinet.selected::after{display:none}
