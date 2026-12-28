@@ -29,7 +29,6 @@ const GAMES = [
   { id: 'desenha', name: 'Desenha Aí' },
   { id: 'impostor', name: 'Impostor' },
   { id: 'cartas', name: 'Cartas Coloridas' },
-  { id: 'velha', name: 'Jogo da Velha' },
   { id: 'devaneio', name: 'Devaneio' },
   { id: 'telefone', name: 'Telefone Desenhado' },
   { id: 'decrypto', name: 'Decrypto' },
@@ -38,7 +37,7 @@ const GAMES = [
   { id: 'golfe', name: 'Mini Golfe' },
   { id: 'boliche', name: 'Boliche do Sofá' },
 ];
-const SIMPLE_GAMES = ['quiz', 'stop', 'desenha', 'impostor', 'cartas', 'velha', 'devaneio', 'telefone', 'decrypto'];
+const SIMPLE_GAMES = ['quiz', 'stop', 'desenha', 'impostor', 'cartas', 'devaneio', 'telefone', 'decrypto'];
 const QUIZ_BANK = [
   ['Geografia','Qual é a capital da Austrália?','Camberra',['Sydney','Melbourne','Perth'],'dificil'],
   ['Geografia','Qual rio passa pela cidade de Paris?','Sena',['Tamisa','Danúbio','Reno'],'medio'],
