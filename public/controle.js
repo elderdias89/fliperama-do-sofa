@@ -829,10 +829,32 @@ function renderDecryptoPanel(g) {
       els.gameContent.innerHTML = `${head}<p class="quiz-phone-status">✓ Chute enviado! Esperando…</p>`;
       return;
     }
+    const targetTeam = g.phase === 'intercept' ? enemy : g.myTeam;
+    const past = (g.history || []).filter((h) => h.team === targetTeam);
+    const pastByNumber = [1, 2, 3, 4].map((n) => {
+      const list = past.flatMap((h) => h.code.map((code, i) => code === n ? h.clues[i] : null).filter(Boolean));
+      return `<div class="decrypto-past-num"><strong>${n}</strong><span>${list.length ? list.join(' · ') : 'sem dicas ainda'}</span></div>`;
+    }).join('');
+    const wordsBlock = g.phase === 'own'
+      ? `<div class="decrypto-section"><h3>🔑 Palavras do seu time</h3>
+          <div class="decrypto-words">${(g.myWords || []).map((w, i) =>
+            `<div class="decrypto-word">${i + 1}. ${w}</div>`).join('')}</div></div>`
+      : `<div class="decrypto-section"><h3>❓ Palavras do outro time: secretas</h3>
+          <p class="hint center">Deduza pelos números das dicas anteriores</p></div>`;
     els.gameContent.innerHTML = `${head}
       <p class="quiz-phone-status">${g.phase === 'intercept'
-        ? `🕵️ Interceptem o outro time! Dicas deles: <strong>${(clues || []).join(' · ')}</strong><br>Conversem e qualquer um do time envia o chute da equipe.`
-        : `🔓 Decifrem o código do seu time! Dicas: <strong>${(clues || []).join(' · ')}</strong><br>Conversem (menos o codificador 🔐) e qualquer um envia o chute da equipe.`}</p>
+        ? '🕵️ <strong>Interceptem o outro time!</strong>'
+        : '🔓 <strong>Decifrem o código do seu time!</strong>'}</p>
+      ${wordsBlock}
+      <div class="decrypto-section"><h3>💡 Dicas desta rodada</h3>
+        <div class="decrypto-current">${(clues || []).map((c, i) =>
+          `<div class="decrypto-current-clue"><small>${i + 1}ª dica</small><strong>${c}</strong>
+           <span>${decryptoGuess[i] ? `→ ${decryptoGuess[i]}` : '→ ?'}</span></div>`).join('')}</div>
+      </div>
+      ${past.length ? `<div class="decrypto-section"><h3>📝 Dicas anteriores por número</h3>${pastByNumber}
+        ${past.map((h) => `<p class="hint"><strong>Rodada ${h.round}:</strong> ${h.clues.map((c, i) => `${c} (${h.code[i]})`).join(' · ')}</p>`).join('')}
+      </div>` : '<p class="hint center">Primeira rodada: ainda não há dicas anteriores.</p>'}
+      <p class="hint center">Conversem e qualquer um do time envia o chute da equipe${g.phase === 'own' ? ' (menos o codificador 🔐)' : ''}.</p>
       <p class="quiz-phone-status">Seu chute: <strong>${decryptoGuess.join('-') || '—'}</strong></p>
       <div class="decrypto-pad">${[1, 2, 3, 4].map((n) =>
         `<button type="button" class="ghost-button" data-decrypto-num="${n}" ${decryptoGuess.includes(n) ? 'disabled' : ''}>${n}</button>`).join('')}

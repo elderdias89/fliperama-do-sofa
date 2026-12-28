@@ -694,3 +694,12 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .player{flex:1 1 0;min-width:0;max-width:104px}
 .player .face{width:100%;height:auto;aspect-ratio:1}
 .player strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(.62rem,1vw,.9rem)}
+.decrypto-section{background:rgba(255,255,255,.06);border-radius:16px;padding:12px;margin:12px 0;text-align:left}
+.decrypto-section h3{margin:0 0 10px;font-size:1rem}
+.decrypto-current{display:grid;gap:8px}
+.decrypto-current-clue{display:flex;align-items:center;gap:10px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.4);border-radius:12px;padding:10px 12px}
+.decrypto-current-clue small{opacity:.75;font-weight:800}
+.decrypto-current-clue strong{flex:1;font-size:1.15rem}
+.decrypto-current-clue span{font-weight:950;color:#fbbf24}
+.decrypto-past-num{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.decrypto-past-num strong{background:#7c3aed;border-radius:8px;width:28px;height:28px;display:grid;place-items:center;flex:none}
