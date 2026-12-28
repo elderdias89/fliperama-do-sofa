@@ -109,7 +109,7 @@ function saveProfile() {
 
 function renderOptions() {
   els.avatarOptions.innerHTML = AVATARS.map((avatar) => `
-    <button type="button" data-avatar="${avatar.id}" class="${avatar.id === profile.avatar ? 'selected' : ''}" aria-label="Avatar ${avatar.name}"><img src="${avatarSrc(avatar.id)}" alt=""><span>${avatar.name}</span></button>`).join('');
+    <button type="button" data-avatar="${avatar.id}" class="${avatar.id === profile.avatar ? 'selected' : ''}" aria-label="Escolher monstrinho"><img src="${avatarSrc(avatar.id)}" alt=""></button>`).join('');
 
   els.avatarOptions.querySelectorAll('[data-avatar]').forEach((button) => {
     button.addEventListener('click', () => { profile.avatar = button.dataset.avatar; const chosen = AVATARS.find((a) => a.id === profile.avatar); if (chosen) profile.color = chosen.color; saveProfile(); renderOptions(); });

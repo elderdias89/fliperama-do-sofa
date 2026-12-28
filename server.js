@@ -964,20 +964,90 @@ function quizReveal(room) {
   broadcast(room);
   g.timer = setTimeout(() => quizNext(room), 4500);
 }
+const QUIZ_EXTRA = [
+  ['Geografia','Qual é a capital da Nova Zelândia?','Wellington',['Auckland','Christchurch','Hamilton'],'dificil'],
+  ['Geografia','Qual país tem o maior número de fusos horários?','França',['Rússia','Estados Unidos','China'],'dificil'],
+  ['Geografia','O estreito de Gibraltar separa a Espanha de qual país?','Marrocos',['Argélia','Tunísia','Portugal'],'medio'],
+  ['Geografia','Qual é o lago mais profundo do mundo?','Baikal',['Vitória','Superior','Tanganica'],'dificil'],
+  ['Geografia','Em qual país fica a cidade de Petra?','Jordânia',['Egito','Israel','Síria'],'dificil'],
+  ['Ciência','Qual partícula é conhecida como partícula de Deus?','Bóson de Higgs',['Elétron','Fóton','Neutrino'],'dificil'],
+  ['Ciência','Qual é o elemento mais abundante no universo?','Hidrogênio',['Hélio','Oxigênio','Carbono'],'medio'],
+  ['Ciência','Quantos minutos leva a luz do Sol até a Terra, aproximadamente?','8 minutos',['1 minuto','30 minutos','1 hora'],'medio'],
+  ['Ciência','Qual órgão produz a insulina?','Pâncreas',['Fígado','Baço','Rim'],'medio'],
+  ['Ciência','Qual é a unidade de força no Sistema Internacional?','Newton',['Joule','Watt','Pascal'],'dificil'],
+  ['História','Em que ano caiu o Muro de Berlim?','1989',['1985','1991','1979'],'medio'],
+  ['História','Quem foi o primeiro presidente do Brasil?','Deodoro da Fonseca',['Floriano Peixoto','Prudente de Morais','Getúlio Vargas'],'medio'],
+  ['História','A Revolução Francesa começou em qual ano?','1789',['1689','1889','1799'],'dificil'],
+  ['História','Qual império construiu Machu Picchu?','Inca',['Asteca','Maia','Olmeca'],'medio'],
+  ['História','Quem pintou a Capela Sistina?','Michelangelo',['Da Vinci','Rafael','Botticelli'],'medio'],
+  ['Brasil','Qual é o menor estado do Brasil?','Sergipe',['Alagoas','Acre','Roraima'],'dificil'],
+  ['Brasil','Em qual estado fica a Chapada Diamantina?','Bahia',['Goiás','Minas Gerais','Piauí'],'medio'],
+  ['Brasil','Qual rio banha a cidade de Manaus junto ao Negro?','Solimões',['Madeira','Tapajós','Xingu'],'medio'],
+  ['Brasil','Quem escreveu Dom Casmurro?','Machado de Assis',['José de Alencar','Aluísio Azevedo','Lima Barreto'],'medio'],
+  ['Brasil','Qual é a moeda que antecedeu o real?','Cruzeiro real',['Cruzado','Cruzeiro novo','Mil-réis'],'dificil'],
+  ['Cinema','Qual filme venceu o primeiro Oscar de Melhor Filme?','Asas',['O Cantor de Jazz','Aurora','Metrópolis'],'dificil'],
+  ['Cinema','Quem dirigiu Pulp Fiction?','Quentin Tarantino',['Martin Scorsese','David Fincher','Guy Ritchie'],'medio'],
+  ['Cinema','Qual ator interpretou o Coringa em 2019?','Joaquin Phoenix',['Heath Ledger','Jared Leto','Jack Nicholson'],'medio'],
+  ['Cinema','Em qual filme aparece a frase: Houston, temos um problema?','Apollo 13',['Gravidade','Interestelar','Perdido em Marte'],'dificil'],
+  ['Esporte','Quantos sets precisa vencer uma final masculina de Grand Slam?','3',['2','4','5'],'medio'],
+  ['Esporte','Qual país inventou o tênis de mesa moderno?','Inglaterra',['China','Japão','Coreia do Sul'],'dificil'],
+  ['Esporte','Em qual cidade foram as Olimpíadas de 2016?','Rio de Janeiro',['Londres','Tóquio','Pequim'],'facil'],
+  ['Esporte','Quantos minutos dura um tempo no basquete da NBA?','12',['10','15','8'],'dificil'],
+  ['Música','Quem compôs a Nona Sinfonia?','Beethoven',['Mozart','Bach','Brahms'],'medio'],
+  ['Música','Qual banda gravou o álbum Abbey Road?','The Beatles',['The Rolling Stones','Pink Floyd','Led Zeppelin'],'medio'],
+  ['Música','Quantas teclas tem um piano padrão?','88',['76','96','104'],'dificil'],
+  ['Música','Quem é conhecido como Rei do Baião?','Luiz Gonzaga',['Jackson do Pandeiro','Dominguinhos','Elba Ramalho'],'medio'],
+  ['Animais','Qual é o único mamífero que voa?','Morcego',['Esquilo-voador','Colugo','Pterossauro'],'medio'],
+  ['Animais','Quantos estômagos tem uma vaca?','Quatro',['Um','Dois','Três'],'medio'],
+  ['Animais','Qual pássaro consegue voar para trás?','Beija-flor',['Andorinha','Gaivota','Coruja'],'medio'],
+  ['Animais','Qual é o maior roedor do mundo?','Capivara',['Castor','Porco-espinho','Marmota'],'medio'],
+  ['Tecnologia','Em que ano foi lançado o primeiro iPhone?','2007',['2005','2009','2010'],'medio'],
+  ['Tecnologia','O que significa a sigla WWW?','World Wide Web',['World Web Window','Wide World Web','Web World Wide'],'facil'],
+  ['Tecnologia','Quem fundou a Microsoft com Paul Allen?','Bill Gates',['Steve Jobs','Elon Musk','Jeff Bezos'],'facil'],
+  ['Tecnologia','Quantos bits formam um byte?','8',['4','16','32'],'medio'],
+  ['Comida','De qual país é originário o sushi?','Japão',['China','Coreia','Tailândia'],'facil'],
+  ['Comida','Qual tempero é o mais caro do mundo por peso?','Açafrão',['Baunilha','Cardamomo','Canela'],'dificil'],
+  ['Comida','A feijoada leva tradicionalmente qual feijão?','Preto',['Carioca','Fradinho','Branco'],'facil'],
+  ['Literatura','Quem escreveu Cem Anos de Solidão?','Gabriel García Márquez',['Jorge Luis Borges','Pablo Neruda','Mario Vargas Llosa'],'dificil'],
+  ['Literatura','Qual é o nome do navio do Capitão Ahab em Moby Dick?','Pequod',['Nautilus','Beagle','Endeavour'],'dificil'],
+  ['Espaço','Qual planeta tem o maior vulcão do sistema solar?','Marte',['Vênus','Terra','Io'],'dificil'],
+  ['Espaço','Como se chama a galáxia vizinha mais famosa?','Andrômeda',['Triângulo','Cata-vento','Sombrero'],'medio'],
+  ['Espaço','Quem foi a primeira pessoa a viajar ao espaço?','Yuri Gagarin',['Neil Armstrong','Alan Shepard','Valentina Tereshkova'],'medio'],
+  ['Games','Em qual jogo o personagem principal é um encanador de chapéu vermelho?','Super Mario Bros',['Sonic','Donkey Kong','Mega Man'],'facil'],
+  ['Games','Qual empresa criou o PlayStation?','Sony',['Nintendo','Sega','Microsoft'],'facil'],
+  ['Games','No Minecraft, qual material é mais forte que diamante?','Netherita',['Obsidiana','Esmeralda','Ouro'],'medio'],
+  ['Curiosidades','Qual é o país mais populoso do mundo atualmente?','Índia',['China','Estados Unidos','Indonésia'],'medio'],
+  ['Curiosidades','Quantos lados tem um hexágono?','6',['5','7','8'],'facil'],
+  ['Curiosidades','Qual é a língua mais falada do mundo como língua materna?','Mandarim',['Inglês','Espanhol','Hindi'],'medio'],
+  ['Corpo humano','Qual é o maior órgão do corpo humano?','Pele',['Fígado','Coração','Pulmão'],'medio'],
+  ['Corpo humano','Quantos litros de sangue tem um adulto, em média?','5 litros',['3 litros','7 litros','10 litros'],'dificil'],
+  ['Natureza','Qual árvore é símbolo do cerrado e tem tronco torto?','Pequi',['Ipê','Jatobá','Buriti'],'dificil'],
+  ['Natureza','Qual gás as plantas liberam na fotossíntese?','Oxigênio',['Nitrogênio','Dióxido de carbono','Hidrogênio'],'facil'],
+  ['Matemática','Quanto é 15% de 200?','30',['15','25','45'],'medio'],
+  ['Matemática','Qual é o próximo número primo depois de 13?','17',['15','19','21'],'medio'],
+];
+QUIZ_BANK.push(...QUIZ_EXTRA);
 const QUIZ_CATEGORIES = [...new Set(QUIZ_BANK.map((q) => q[0]))];
 function startQuiz(room) {
   const players = [...room.players.values()].filter((p) => p.connected);
   if (!players.length) return false;
   clearTimeout(room.game?.timer);
-  const cfg = { time: 15, count: 10, difficulty: room.quizConfig?.difficulty || 'misturado', categories: room.quizConfig?.categories || [] };
+  const cfg = { time: 15, count: 15, difficulty: room.quizConfig?.difficulty || 'misturado', categories: room.quizConfig?.categories || [] };
   let pool = QUIZ_BANK.filter((q) =>
     (!cfg.categories.length || cfg.categories.includes(q[0]))
     && (cfg.difficulty === 'misturado' || q[4] === cfg.difficulty));
   if (!pool.length) pool = QUIZ_BANK.filter((q) => !cfg.categories.length || cfg.categories.includes(q[0]));
   if (!pool.length) pool = QUIZ_BANK;
+  room.usedQuiz = room.usedQuiz || new Set();
+  let fresh = pool.filter((q) => !room.usedQuiz.has(q[1]));
+  if (fresh.length < cfg.count) { room.usedQuiz.clear(); fresh = pool; }
+  const picked = shuffled(fresh).slice(0, cfg.count);
+  picked.forEach((q) => room.usedQuiz.add(q[1]));
+  const rank = { facil: 0, medio: 1, dificil: 2 };
+  picked.sort((a, b) => (rank[a[4]] ?? 1) - (rank[b[4]] ?? 1));
   room.game = {
     id: 'quiz', phase: 'question', index: -1, timeLimit: cfg.time,
-    questions: shuffled(pool).slice(0, cfg.count),
+    questions: picked, streaks: new Map(),
     scores: new Map(players.map((p) => [p.id, 0])),
     answers: new Map(), lastPoints: {}, options: [], correctIndex: null, current: null, timer: null, endsAt: null,
   };
@@ -1436,7 +1506,12 @@ function scheduleBots(room) {
         if (!g.scores.has(bot.id)) g.scores.set(bot.id, 0);
         if (choice === g.correctIndex) {
           const elapsed = Date.now() - g.startedAt;
-          const points = 500 + Math.max(0, Math.round(500 * (1 - elapsed / (g.timeLimit * 1000))));
+          const streak = (g.streaks?.get(player.id) || 0) + 1;
+          g.streaks?.set(player.id, streak);
+          const diffBonus = g.current[4] === 'dificil' ? 300 : g.current[4] === 'medio' ? 150 : 0;
+          const isFinal = g.index === g.questions.length - 1;
+          const points = (500 + Math.max(0, Math.round(500 * (1 - elapsed / (g.timeLimit * 1000))))
+            + diffBonus + Math.min(400, (streak - 1) * 100)) * (isFinal ? 2 : 1);
           g.scores.set(bot.id, g.scores.get(bot.id) + points);
           g.lastPoints[bot.id] = points;
         }
@@ -1770,10 +1845,16 @@ wss.on('connection', (ws) => {
         if (!g.scores.has(player.id)) g.scores.set(player.id, 0);
         if (choice === g.correctIndex) {
           const elapsed = Date.now() - g.startedAt;
-          const points = 500 + Math.max(0, Math.round(500 * (1 - elapsed / (g.timeLimit * 1000))));
+          const streak = (g.streaks?.get(player.id) || 0) + 1;
+          g.streaks?.set(player.id, streak);
+          const diffBonus = g.current[4] === 'dificil' ? 300 : g.current[4] === 'medio' ? 150 : 0;
+          const isFinal = g.index === g.questions.length - 1;
+          const points = (500 + Math.max(0, Math.round(500 * (1 - elapsed / (g.timeLimit * 1000))))
+            + diffBonus + Math.min(400, (streak - 1) * 100)) * (isFinal ? 2 : 1);
           g.scores.set(player.id, g.scores.get(player.id) + points);
           g.lastPoints[player.id] = points;
         } else {
+          g.streaks?.set(player.id, 0);
           g.lastPoints[player.id] = 0;
         }
         broadcast(room);
