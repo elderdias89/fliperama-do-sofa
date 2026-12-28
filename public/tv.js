@@ -659,7 +659,7 @@ function renderCartas(g) {
         ? `<h2 class="quiz-final">🃏 ${escapeHtml(nameOf(g.winnerId))} venceu!</h2>`
         : `<h2 class="devaneio-title">Vez de ${escapeHtml(nameOf(g.turnId))} ${g.direction === 1 ? '↻' : '↺'}</h2>`}
       <div class="cartas-table">
-        <div class="playing-card deck"><span>🂠</span><small>${g.deckCount}</small></div>
+        <div class="playing-card deck"><span>🂠</span><small>${g.deckCount} no monte</small></div>
         ${cardHtml(g.top, 'top')}
       </div>
       <p class="devaneio-hint">Cor atual: <strong style="color:${CARD_HEX[g.currentColor]}">${g.currentColor}</strong>${g.lastAction ? ` · ${escapeHtml(g.lastAction)}` : ''}</p>
