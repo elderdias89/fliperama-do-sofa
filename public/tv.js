@@ -119,7 +119,11 @@ function renderState(nextState) {
 
   const joinUrl = `${location.origin}/controle?sala=${state.code}`;
   els.joinUrl.textContent = joinUrl.replace(/^https?:\/\//, '');
-  els.qr.src = `/qr?text=${encodeURIComponent(joinUrl)}`;
+  const qrSrc = `/qr?text=${encodeURIComponent(joinUrl)}`;
+  if (els.qr.dataset.src !== qrSrc) {
+    els.qr.dataset.src = qrSrc;
+    els.qr.src = qrSrc;
+  }
 
   const selected = state.games.find((game) => game.id === state.selectedGame);
   els.selectedGame.textContent = selected ? `${selected.name} selecionado` : '';
