@@ -265,7 +265,7 @@ function publicGame(room, playerId = null) {
   if (g.id === 'velha') {
     return {
       id: 'velha', phase: g.phase, round: g.round, board: g.board, turnId: g.turnId,
-      playerIds: g.playerIds, winnerId: g.winnerId, winLine: g.winLine,
+      playerIds: g.playerIds, queue: g.queue || [], winnerId: g.winnerId, winLine: g.winLine,
       scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score })),
       lastPoints: g.lastPoints,
     };
@@ -819,7 +819,8 @@ function startVelha(room) {
   room.game = {
     id: 'velha', phase: 'playing', round: 1,
     playerIds: players.slice(0, 2).map((p) => p.id),
-    scores: new Map(players.slice(0, 2).map((p) => [p.id, 0])),
+    queue: players.slice(2).map((p) => p.id),
+    scores: new Map(players.map((p) => [p.id, 0])),
     board: Array(9).fill(null), turnId: players[0].id,
     winnerId: null, winLine: [], lastPoints: {}, timer: null, endsAt: null,
   };
@@ -1667,6 +1668,12 @@ wss.on('connection', (ws) => {
         const g = room.game;
         if (g?.id === 'velha' && g.phase === 'round-end') {
           g.round += 1;
+          if (g.queue && g.queue.length) {
+            const loser = g.winnerId ? g.playerIds.find((pid) => pid !== g.winnerId) : g.playerIds[1];
+            const challenger = g.queue.shift();
+            g.queue.push(loser);
+            g.playerIds = g.winnerId ? [g.winnerId, challenger] : [g.playerIds[0], challenger];
+          }
           g.board = Array(9).fill(null);
           g.winnerId = null; g.winLine = [];
           g.turnId = g.playerIds[g.round % 2];
