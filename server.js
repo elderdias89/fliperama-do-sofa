@@ -485,7 +485,10 @@ function impostorRound(room) {
   const [category, word] = IMPOSTOR_WORDS[Math.floor(Math.random() * IMPOSTOR_WORDS.length)];
   g.category = category;
   g.word = word;
-  g.impostorId = g.playerIds[Math.floor(Math.random() * g.playerIds.length)];
+  if (!g.impostorBag || !g.impostorBag.length) {
+    g.impostorBag = [...g.playerIds].sort(() => Math.random() - 0.5);
+  }
+  g.impostorId = g.impostorBag.pop();
   g.clues = new Map(g.playerIds.map((pid) => [pid, []]));
   g.clueRound = 1;
   g.votes = new Map();
