@@ -703,3 +703,20 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .decrypto-current-clue span{font-weight:950;color:#fbbf24}
 .decrypto-past-num{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}
 .decrypto-past-num strong{background:#7c3aed;border-radius:8px;width:28px;height:28px;display:grid;place-items:center;flex:none}
+/* Máquina selecionada bem destacada */
+.cabinet.selected{
+  transform:translateY(-10px) scale(1.04);
+  border:3px solid #fff;
+  outline:3px solid var(--game);
+  outline-offset:3px;
+  box-shadow:0 22px 40px rgba(0,0,0,.45),0 0 42px color-mix(in srgb,var(--game) 85%,transparent);
+  z-index:2;
+}
+.cabinet.selected::after{
+  content:"✓ SELECIONADO";
+  position:absolute;top:-14px;left:50%;transform:translateX(-50%);
+  background:#fbbf24;color:#451a03;font-size:.62rem;font-weight:950;
+  padding:4px 9px;border-radius:999px;white-space:nowrap;
+  box-shadow:0 6px 16px rgba(0,0,0,.35);
+}
+.cabinet{position:relative}
