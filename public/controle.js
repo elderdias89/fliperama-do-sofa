@@ -52,7 +52,6 @@ const els = {
   profileMeta: document.querySelector('#profileMeta'),
   editProfile: document.querySelector('#editProfile'),
   hostChoice: document.querySelector('#hostChoice'),
-  readyButton: document.querySelector('#readyButton'),
   phoneWheel: document.querySelector('#phoneWheel'),
   phoneWheelSymbol: document.querySelector('#phoneWheelSymbol'),
   steerLabel: document.querySelector('#steerLabel'),
@@ -921,10 +920,8 @@ function renderState(nextState) {
   els.profileAvatar.innerHTML = `<img src="${avatarSrc(player.avatar)}" alt="">`;
   els.profileAvatar.style.borderColor = player.color;
   els.profileName.textContent = player.name + (player.host ? ' · anfitrião' : '');
-  els.profileMeta.textContent = `Sala ${state.code} · ${state.readyCount} pronto${state.readyCount === 1 ? '' : 's'}`;
+  els.profileMeta.textContent = `Sala ${state.code}`;
   els.phoneWheelSymbol.innerHTML = `<img src="${avatarSrc(player.avatar)}" alt="">`;
-  els.readyButton.textContent = player.ready ? 'Pronto! Toque para cancelar' : 'Estou pronto';
-  els.readyButton.classList.toggle('is-ready', player.ready);
 
   const chosen = state.games.find((game) => game.id === state.selectedGame);
   els.hostChoice.textContent = chosen ? chosen.name : 'Aguardando a escolha na TV…';
@@ -1082,11 +1079,6 @@ els.joinButton.addEventListener('click', connectAndJoin);
 els.codeInput.addEventListener('input', () => { els.codeInput.value = els.codeInput.value.replace(/\D/g, '').slice(0, 4); });
 els.nameInput.addEventListener('input', saveProfile);
 els.editProfile.addEventListener('click', () => showPanel('join'));
-els.readyButton.addEventListener('click', () => {
-  const player = currentPlayer();
-  send({ type: 'player:ready', ready: !player?.ready });
-  navigator.vibrate?.(25);
-});
 // Direção progressiva: segurar gira cada vez mais, soltar volta ao centro suave.
 // Toque rápido = ajuste fino; segurar = curva fechada. Como volante de verdade.
 let steerTarget = 0;
