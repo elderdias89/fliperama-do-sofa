@@ -1152,7 +1152,7 @@ function forceTurn(room) {
     }
     devaneioReveal(room); return;
   } else if (g.id === 'telefone' && g.phase === 'playing') {
-    for (const pid of g.playerIds) if (!g.submitted.has(pid)) telefoneSubmit(room, pid, { text: 'sem ideia', strokes: [] });
+    for (const pid of g.playerIds) if (!g.submitted.has(pid)) telefoneSubmit(room, pid, g.step % 2 === 0 ? { type: 'drawing', strokes: [] } : { type: 'text', text: 'sem ideia' });
     return;
   } else if (g.id === 'decrypto' && g.phase === 'clues') {
     for (let t = 0; t < 2; t += 1) if (!g.clues[t]) g.clues[t] = ['tempo','esgotado','dica'];

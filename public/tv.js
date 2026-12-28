@@ -792,7 +792,8 @@ function renderTelefone(g) {
   } else {
     const chain = g.chains[g.revealChain];
     const entries = chain ? chain.entries : [];
-    body = `<h2 class="devaneio-title">📞 Álbum de ${escapeHtml(nameOf(chain?.ownerId))}</h2>
+    body = `<h2 class="devaneio-title">📞 Álbum ${g.revealChain + 1} de ${g.chains.length} — começou com ${escapeHtml(nameOf(chain?.ownerId))}</h2>
+      <p class="devaneio-hint">Revelando na ordem: frase inicial → desenho → descrição → desenho…</p>
       <div class="telefone-album">
         ${entries.map((entry, i) => `
           <div class="telefone-entry">
@@ -803,7 +804,7 @@ function renderTelefone(g) {
           </div>`).join('')}
       </div>
       ${g.phase === 'reveal'
-        ? '<div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">Continuar ▶</button></div>'
+        ? `<div class="quiz-actions"><button class="primary-button" data-game-action="next" type="button">${g.revealStep < entries.length - 1 ? 'Revelar o próximo ▶' : g.revealChain < g.chains.length - 1 ? 'Próximo álbum ▶' : 'Terminar ▶'}</button></div>`
         : `<div class="quiz-actions">
             <button class="primary-button" data-game-action="again" type="button">Jogar de novo</button>
             <button class="ghost-button" data-game-action="exit" type="button">Voltar ao hub</button></div>`}`;
