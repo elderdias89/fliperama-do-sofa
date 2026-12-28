@@ -616,7 +616,22 @@ function telefoneSubmit(room, playerId, entry) {
 }
 const DECRYPTO_WORDS = ['praia','relógio','cachorro','montanha','ponte','espelho','jardim','trem','lua','fogo',
 'rio','castelo','chave','nuvem','ouro','vento','livro','ilha','estrela','neve','mar','floresta','torre','navio',
-'sol','pedra','cristal','asas','coroa','farol','deserto','gelo','vulcão','campo','cidade','porto','trilha','sino'];
+'sol','pedra','cristal','asas','coroa','farol','deserto','gelo','vulcão','campo','cidade','porto','trilha','sino',
+'avião','barco','bicicleta','boneca','borboleta','botão','brinquedo','cabelo','cachoeira','cadeira','café','caixa',
+'calendário','cama','camisa','caneta','capela','carro','carta','casa','cavalo','cenoura','céu','chapéu','chave',
+'chocolate','chuva','cinema','circo','cobra','colher','computador','coração','coruja','cozinha','cravo','criança',
+'cruz','cubo','dado','dedo','dente','desenho','diamante','dinossauro','dragão','elefante','escada','escola','espada',
+'espelho','esporte','estrela','fábrica','fada','fantasma','farmácia','feira','festa','flor','fogão','foguete',
+'folha','formiga','foto','fruta','futebol','galinha','garrafa','gato','geladeira','girafa','guitarra','hospital',
+'hotel','igreja','ilha','inverno','janela','jardim','jornal','lago','lâmpada','laranja','leão','leite','livro',
+'lobo','loja','lua','luva','maçã','madeira','magia','mala','mapa','mar','medalha','mel','mercado','mesa','moeda',
+'montanha','morango','moto','museu','música','nave','neve','noite','nuvem','óculos','olho','onda','ônibus','ouro',
+'ovo','palácio','palhaço','pão','papel','parque','pássaro','pato','pedra','peixe','pente','perfume','perna','piano',
+'pipoca','pirata','piscina','pizza','planeta','planta','ponte','porta','praia','presente','príncipe','quadro',
+'queijo','quintal','raio','rainha','rato','rede','relógio','remédio','rio','robô','roda','rosa','roupa','sapato',
+'segredo','sereia','serpente','sino','sofá','sombra','sorvete','telefone','televisão','tempestade','tesoura',
+'tigre','tijolo','toalha','tomate','torre','trem','trigo','tubarão','túnel','unha','universo','uva','vaca','vela',
+'vento','verão','vidro','violão','vulcão','xícara','zebra','zoológico'];
 function decryptoCode() {
   const nums = shuffled([1, 2, 3, 4]);
   return nums.slice(0, 3);
