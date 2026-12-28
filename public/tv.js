@@ -870,7 +870,8 @@ function renderDecrypto(g) {
       <div class="decrypto-grid">${teamCard(0)}${teamCard(1)}</div>
       ${g.history.length ? `<div class="decrypto-history">
         ${[0, 1].map((t) => `<div class="decrypto-history-team">
-          <h4>${t === 0 ? '🔵' : '🔴'} Dicas já dadas</h4>
+          <h4>${t === 0 ? '🔵' : '🔴'} Bloco de anotações</h4>
+          ${g.history.filter((h) => h.team === t).map((h) => `<p class="decrypto-round"><strong>Rodada ${h.round}:</strong> ${h.clues.map((c, i) => `${escapeHtml(c)} (${h.code[i]})`).join(' · ')}</p>`).join('')}
           ${[1, 2, 3, 4].map((n) => {
             const clues = g.history.filter((h) => h.team === t)
               .flatMap((h) => h.code.map((code, i) => code === n ? h.clues[i] : null).filter(Boolean));

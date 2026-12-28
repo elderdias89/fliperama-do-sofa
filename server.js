@@ -659,7 +659,7 @@ function decryptoAdvance(room) {
         g.tokens[enemy].intercept += 1;
       }
       if (JSON.stringify(g.own[t]) !== JSON.stringify(g.codes[t])) g.tokens[t].error += 1;
-      g.history.push({ team: t, clues: g.clues[t], code: g.codes[t] });
+      g.history.push({ round: g.round, team: t, clues: g.clues[t], code: g.codes[t] });
     }
     g.phase = 'reveal';
     const ended = g.tokens.some((t) => t.intercept >= 2 || t.error >= 2) || g.round >= 8;

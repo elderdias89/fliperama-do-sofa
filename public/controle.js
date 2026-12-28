@@ -788,7 +788,8 @@ function renderDecryptoPanel(g) {
     <div class="decrypto-words">${(g.myWords || []).map((w, i) =>
       `<div class="decrypto-word">${i + 1}. ${w}</div>`).join('')}</div>
     ${(g.history || []).length ? `<div class="decrypto-notes">
-      <p class="hint center">📝 Dicas do time adversário</p>
+      <p class="hint center">📝 Bloco de anotações — adversário</p>
+      ${g.history.filter((h) => h.team === 1 - g.myTeam).map((h) => `<p><strong>Rodada ${h.round}:</strong> ${h.clues.map((c, i) => `${c} (${h.code[i]})`).join(' · ')}</p>`).join('')}
       ${[1, 2, 3, 4].map((n) => {
         const clues = g.history.filter((h) => h.team === 1 - g.myTeam)
           .flatMap((h) => h.code.map((code, i) => code === n ? h.clues[i] : null).filter(Boolean));
