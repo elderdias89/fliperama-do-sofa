@@ -918,7 +918,7 @@ function renderGamePanel() {
       ? (myPoints > 0 ? `✅ Acertou! +${myPoints}` : quizChoice === null ? '⏰ Sem resposta' : '❌ Não foi dessa vez')
       : quizChoice === null ? 'Olhe para a TV e toque na resposta' : 'Resposta enviada! ✅'}</p>
     <div class="quiz-buttons big">
-      ${symbols.map((symbol, i) => `
+      ${symbols.slice(0, (g.options || symbols).length).map((symbol, i) => `
         <button type="button" data-quiz-choice="${i}" style="background:${colors[i]}"
           class="${quizChoice === i ? 'selected' : ''} ${g.phase === 'reveal' && i === g.correctIndex ? 'correct' : ''}"
           ${g.phase !== 'question' || quizChoice !== null ? 'disabled' : ''}>${symbol}</button>`).join('')}
