@@ -277,11 +277,13 @@ function publicGame(room, playerId = null) {
       word: showWord || (playerId && playerId !== g.impostorId) ? g.word : null,
       isImpostor: playerId ? playerId === g.impostorId : false,
       impostorId: showWord || g.phase === 'guess' ? g.impostorId : null,
-      clues: Object.fromEntries(g.clues), clueCount: g.clues.size,
+      clues: Object.fromEntries([...g.clues.entries()].map(([pid, list]) => [pid, list.join(' · ')])),
+      clueCount: [...g.clues.values()].filter((list) => list.length >= (g.clueRound || 1)).length,
+      clueRound: g.clueRound || 1,
       votes: g.phase === 'reveal' || g.phase === 'guess' || g.phase === 'finished'
         ? Object.fromEntries(g.votes) : {},
       voteCount: g.votes.size, playerCount: g.playerIds.length,
-      myClue: playerId ? (g.clues.get(playerId) || null) : null,
+      myClue: playerId && (g.clues.get(playerId) || []).length >= (g.clueRound || 1) ? g.clues.get(playerId).at(-1) : null,
       myVote: playerId ? (g.votes.get(playerId) || null) : null,
       accusedId: g.accusedId, caught: g.caught,
       scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score }))
@@ -484,7 +486,8 @@ function impostorRound(room) {
   g.category = category;
   g.word = word;
   g.impostorId = g.playerIds[Math.floor(Math.random() * g.playerIds.length)];
-  g.clues = new Map();
+  g.clues = new Map(g.playerIds.map((pid) => [pid, []]));
+  g.clueRound = 1;
   g.votes = new Map();
   g.lastPoints = {};
   g.phase = 'clue';
@@ -1216,13 +1219,15 @@ function scheduleBots(room) {
   }
   if (g.id === 'impostor') {
     for (const bot of bots) {
-      if (g.phase === 'clue' && !g.clues.has(bot.id)) acts.push(() => {
-        if (g.phase !== 'clue' || g.clues.has(bot.id)) return;
+      if (g.phase === 'clue' && (g.clues.get(bot.id) || []).length < (g.clueRound || 1)) acts.push(() => {
+        if (g.phase !== 'clue' || (g.clues.get(bot.id) || []).length >= (g.clueRound || 1)) return;
         const generic = ['grande', 'legal', 'comum', 'conhecido', 'antigo', 'colorido'];
-        g.clues.set(bot.id, bot.id === g.impostorId
+        const list = g.clues.get(bot.id) || [];
+        list.push(bot.id === g.impostorId
           ? generic[Math.floor(Math.random() * generic.length)]
           : ['lembra infância', 'todo mundo conhece', 'bem típico', 'fácil de imaginar'][Math.floor(Math.random() * 4)]);
-        if (g.clues.size >= g.playerIds.length) g.phase = 'vote';
+        g.clues.set(bot.id, list);
+        if ([...g.clues.values()].every((l) => l.length >= (g.clueRound || 1))) g.phase = 'vote';
         broadcast(room);
       });
       if (g.phase === 'vote' && !g.votes.has(bot.id)) acts.push(() => {
@@ -1574,6 +1579,15 @@ wss.on('connection', (ws) => {
           broadcast(room);
         }
       }
+      if (message.type === 'tv:impostor-more-clues') {
+        const g = room.game;
+        if (g?.id === 'impostor' && g.phase === 'vote' && (g.clueRound || 1) < 3) {
+          g.clueRound = (g.clueRound || 1) + 1;
+          g.votes = new Map();
+          g.phase = 'clue';
+          broadcast(room);
+        }
+      }
       if (message.type === 'tv:impostor-next') {
         const g = room.game;
         if (g?.id === 'impostor' && g.phase === 'reveal') {
@@ -1769,9 +1783,11 @@ wss.on('connection', (ws) => {
       const g = room.game;
       const text = String(message.text || '').replace(/[<>]/g, '').trim().slice(0, 24);
       if (g?.id === 'impostor' && g.phase === 'clue' && g.playerIds.includes(player.id)
-        && !g.clues.has(player.id) && text) {
-        g.clues.set(player.id, text);
-        if (g.clues.size >= g.playerIds.length) g.phase = 'vote';
+        && (g.clues.get(player.id) || []).length < (g.clueRound || 1) && text) {
+        const list = g.clues.get(player.id) || [];
+        list.push(text);
+        g.clues.set(player.id, list);
+        if ([...g.clues.values()].every((l) => l.length >= (g.clueRound || 1))) g.phase = 'vote';
         broadcast(room);
       }
     }

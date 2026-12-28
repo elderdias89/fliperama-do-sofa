@@ -562,7 +562,8 @@ function renderImpostor(g) {
       <h2 class="devaneio-title">Quem é o impostor?</h2>
       <p class="devaneio-hint">${g.voteCount} de ${g.playerCount} votos — votem no celular</p>
       <div class="impostor-grid">${clueCards}</div>
-      <div class="quiz-scores">${scoreboard}</div>`;
+      <div class="quiz-scores">${scoreboard}</div>
+      ${(g.clueRound || 1) < 3 ? '<div class="quiz-actions"><button class="ghost-button" data-game-action="more-clues" type="button">💡 Sem certeza? Mais uma rodada de dicas</button></div>' : ''}`;
   } else if (g.phase === 'guess') {
     body = `<h2 class="quiz-final">👁️ ${escapeHtml(nameOf(g.impostorId))} era o impostor!</h2>
       <p class="devaneio-hint">Última chance: adivinhar a palavra no celular vale +2</p>
@@ -586,6 +587,7 @@ function renderImpostor(g) {
     button.addEventListener('click', () => {
       if (button.dataset.gameAction === 'again') send({ type: 'tv:start-game' });
       else if (button.dataset.gameAction === 'next') send({ type: 'tv:impostor-next' });
+      else if (button.dataset.gameAction === 'more-clues') send({ type: 'tv:impostor-more-clues' });
       else send({ type: 'tv:end-game' });
     });
   });
