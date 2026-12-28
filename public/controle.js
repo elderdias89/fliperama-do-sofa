@@ -831,8 +831,8 @@ function renderDecryptoPanel(g) {
     }
     els.gameContent.innerHTML = `${head}
       <p class="quiz-phone-status">${g.phase === 'intercept'
-        ? `Interceptem! Dicas do outro time: <strong>${(clues || []).join(' · ')}</strong>`
-        : `Decifrem! Dicas do seu time: <strong>${(clues || []).join(' · ')}</strong>`}</p>
+        ? `🕵️ Interceptem o outro time! Dicas deles: <strong>${(clues || []).join(' · ')}</strong><br>Conversem e qualquer um do time envia o chute da equipe.`
+        : `🔓 Decifrem o código do seu time! Dicas: <strong>${(clues || []).join(' · ')}</strong><br>Conversem (menos o codificador 🔐) e qualquer um envia o chute da equipe.`}</p>
       <p class="quiz-phone-status">Seu chute: <strong>${decryptoGuess.join('-') || '—'}</strong></p>
       <div class="decrypto-pad">${[1, 2, 3, 4].map((n) =>
         `<button type="button" class="ghost-button" data-decrypto-num="${n}" ${decryptoGuess.includes(n) ? 'disabled' : ''}>${n}</button>`).join('')}

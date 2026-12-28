@@ -1465,7 +1465,7 @@ function scheduleBots(room) {
     room.botTimer = null;
     acts.forEach((act, i) => setTimeout(() => { if (room.game === g) act(); }, i * 900));
     setTimeout(() => { if (room.game === g) scheduleBots(room); }, acts.length * 900 + 600);
-  }, 1400);
+  }, g.id === 'decrypto' && (g.phase === 'intercept' || g.phase === 'own') ? 12000 : 1400);
 }
 function createRoom(hostSocket) {
   const code = makeRoomCode();

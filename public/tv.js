@@ -845,8 +845,8 @@ function renderDecrypto(g) {
   const teamName = ['🔵 Time Azul', '🔴 Time Vermelho'];
   const phaseText = {
     clues: 'Os codificadores estão escrevendo as dicas…',
-    intercept: g.round === 1 ? 'Primeira rodada: sem interceptação ainda' : 'Tentem interceptar o código do outro time!',
-    own: 'Agora cada time decifra o próprio código',
+    intercept: g.round === 1 ? 'Primeira rodada: sem interceptação ainda' : '🕵️ Cada time tenta interceptar o código do outro — conversem e enviem um chute por equipe',
+    own: '🔓 Agora cada time decifra o próprio código — um chute por equipe, codificador não participa',
     reveal: 'Revelação!',
     finished: g.winner === -1 ? '🤝 Empate! Vitória compartilhada' : g.winner === 0 ? '🔵 O Time Azul venceu!' : '🔴 O Time Vermelho venceu!',
   }[g.phase];
