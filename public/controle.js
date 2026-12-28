@@ -504,9 +504,9 @@ function renderImpostorPanel(g) {
         <p class="hint center">Sua dica: “${g.myClue}” · ${g.clueCount} de ${g.playerCount} dicas</p>`;
       return;
     }
-    if (els.gameContent.dataset.impostorClue === String(g.round)
+    if (els.gameContent.dataset.impostorClue === `${g.round}:${g.clueRound || 1}`
       && document.querySelector('#impostorClue')) return;
-    els.gameContent.dataset.impostorClue = String(g.round);
+    els.gameContent.dataset.impostorClue = `${g.round}:${g.clueRound || 1}`;
     els.gameContent.innerHTML = `${head}${secret}
       <input id="impostorClue" class="clue-input" maxlength="24" placeholder="Sua dica em poucas palavras…" autocomplete="off">
       <button id="impostorClueSend" class="primary-button big" type="button">Enviar dica</button>
