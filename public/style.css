@@ -689,3 +689,8 @@ legend { margin-bottom: 9px; font-weight: 900; }
 .quiz-actions{margin:8px 0}
 .game-stage{overflow:hidden;padding:14px}
 .game-stage .quiz-wrap{transform-origin:center center;flex:none}
+/* Sofá comporta até 12: monstrinhos encolhem conforme a turma cresce */
+.players{flex-wrap:nowrap}
+.player{flex:1 1 0;min-width:0;max-width:104px}
+.player .face{width:100%;height:auto;aspect-ratio:1}
+.player strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(.62rem,1vw,.9rem)}

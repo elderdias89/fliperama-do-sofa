@@ -657,7 +657,7 @@ function renderCartas(g) {
       <p class="quiz-eyebrow">Cartas Coloridas</p>
       ${g.phase === 'finished'
         ? `<h2 class="quiz-final">🃏 ${escapeHtml(nameOf(g.winnerId))} venceu!</h2>`
-        : `<h2 class="devaneio-title">Vez de ${escapeHtml(nameOf(g.turnId))} ${g.direction === 1 ? '↻' : '↺'}</h2>`}
+        : `<h2 class="devaneio-title">Vez de ${escapeHtml(nameOf(g.turnId))} ${g.direction === 1 ? '↻' : '↺'} · ⏱️ <span id="cartasTimer">60</span>s</h2>`}
       <div class="cartas-table">
         <div class="playing-card deck"><span>🂠</span><small>${g.deckCount} no monte</small></div>
         ${cardHtml(g.top, 'top')}
@@ -675,6 +675,16 @@ function renderCartas(g) {
       else send({ type: 'tv:end-game' });
     });
   });
+  clearInterval(window.cartasTimerInt);
+  if (g.phase === 'playing' && g.turnEndsInMs != null) {
+    const deadline = Date.now() + g.turnEndsInMs;
+    const tick = () => {
+      const el = document.querySelector('#cartasTimer');
+      if (el) el.textContent = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    };
+    tick();
+    window.cartasTimerInt = setInterval(tick, 500);
+  }
 }
 
 const LUDO_PATH = [

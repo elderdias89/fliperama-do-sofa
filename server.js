@@ -257,6 +257,7 @@ function publicGame(room, playerId = null) {
       turnId: g.playerIds[g.turnIndex], direction: g.direction,
       deckCount: g.deck.length, winnerId: g.winnerId, lastAction: g.lastAction,
       drewThisTurn: Boolean(g.drewThisTurn),
+      turnEndsInMs: g.turnEndsAt ? Math.max(0, g.turnEndsAt - Date.now()) : null,
       scores: [...g.scores.entries()].map(([pid, score]) => ({ playerId: pid, score })),
       lastPoints: g.lastPoints,
     };
