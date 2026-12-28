@@ -613,7 +613,7 @@ function renderVelha(g) {
   else status = `🏆 ${escapeHtml(nameOf(g.winnerId))} venceu a partida!`;
   els.gameStage.innerHTML = `
     <div class="quiz-wrap">
-      <p class="quiz-eyebrow">Jogo da Velha · primeiro a 3${g.queue?.length ? ` · fila: ${g.queue.map((pid) => escapeHtml(nameOf(pid))).join(', ')}` : ''}</p>
+      <p class="quiz-eyebrow">Jogo da Velha · melhor de 3${g.queue?.length ? ` · fila: ${g.queue.map((pid) => escapeHtml(nameOf(pid))).join(', ')}` : ''}</p>
       <div class="velha-versus">${versus}</div>
       <h2 class="devaneio-title">${status}</h2>
       <div class="velha-board">
